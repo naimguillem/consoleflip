@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sin conexión - ConsoleFlip</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+    .container { max-width: 400px; }
+    .icon { 
+      width: 120px; height: 120px; 
+      margin: 0 auto 24px; 
+      background: rgba(255,255,255,0.1);
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 48px;
+    }
+    h1 { font-size: 28px; font-weight: 600; margin-bottom: 12px; }
+    p { color: rgba(255,255,255,0.7); margin-bottom: 24px; line-height: 1.6; }
+    .features { 
+      display: flex; 
+      flex-direction: column; 
+      gap: 12px; 
+      margin-bottom: 32px; 
+      text-align: left;
+    }
+    .feature { 
+      display: flex; 
+      align-items: center; 
+      gap: 12px; 
+      padding: 12px 16px;
+      background: rgba(255,255,255,0.05);
+      border-radius: 12px;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .feature-icon { 
+      width: 24px; height: 24px; 
+      background: #4ade80; 
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+    }
+    button {
+      background: #4ade80;
+      color: #1a1a2e;
+      border: none;
+      padding: 16px 32px;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 100%;
+      max-width: 280px;
+      transition: background 0.2s;
+    }
+    button:hover { background: #22c55e; }
+    button:disabled { opacity: 0.6; cursor: not-allowed; }
+    .retry-text { margin-top: 16px; color: rgba(255,255,255,0.5); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="icon">🎮</div>
+    <h1>Sin conexión</h1>
+    <p>No hay conexión a internet disponible. ConsoleFlip funciona parcialmente sin conexión.</p>
+    
+    <div class="features">
+      <div class="feature">
+        <div class="feature-icon">✓</div>
+        <span>Consultar tu historial de compras y ventas</span>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">✓</div>
+        <span>Ver oportunidades guardadas</span>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">✓</div>
+        <span>Usar la calculadora de rentabilidad</span>
+      </div>
+      <div class="feature">
+        <div class="feature-icon">⏳</div>
+        <span>Guardar nuevas operaciones (se sincronizarán al volver online)</span>
+      </div>
+    </div>
+    
+    <button id="retryBtn" onclick="retryConnection()">Reintentar conexión</button>
+    <p class="retry-text">La app intentará reconectar automáticamente cuando haya conexión</p>
+  </div>
+
+  <script>
+    function retryConnection() {
+      const btn = document.getElementById('retryBtn');
+      btn.disabled = true;
+      btn.textContent = 'Comprobando...';
+      
+      fetch('/', { method: 'HEAD', cache: 'no-cache' })
+        .then(() => {
+          window.location.reload();
+        })
+        .catch(() => {
+          btn.disabled = false;
+          btn.textContent = 'Reintentar conexión';
+        });
+    }
+    
+    // Auto-retry every 30 seconds
+    setInterval(() => {
+      if (navigator.onLine) {
+        retryConnection();
+      }
+    }, 30000);
+    
+    // Listen for online event
+    window.addEventListener('online', () => {
+      window.location.reload();
+    });
+  </script>
+</body>
+</html>

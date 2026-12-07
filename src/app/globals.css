@@ -1,26 +1,361 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:is(.dark *));
+
+/* ========================================
+   CONSOLEFLIP DESIGN SYSTEM
+   Paleta profesional inspirada en Linear, Stripe, Vercel
+   ======================================== */
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Radius */
+  --radius: 0.5rem;
+  --radius-sm: 0.375rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+
+  /* Light theme - Paleta profesional cálida y sobria */
+  --background: oklch(0.985 0.005 85);
+  --foreground: oklch(0.18 0.02 255);
+  
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.18 0.02 255);
+  --card-border: oklch(0.92 0.005 85);
+  
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.18 0.02 255);
+  
+  /* Primary - Verde bosque elegante (acciones principales, positivos) */
+  --primary: oklch(0.42 0.12 155);
+  --primary-foreground: oklch(0.985 0 0);
+  --primary-hover: oklch(0.38 0.13 155);
+  --primary-muted: oklch(0.92 0.05 155);
+  
+  /* Secondary - Gris cálido neutro */
+  --secondary: oklch(0.95 0.005 85);
+  --secondary-foreground: oklch(0.35 0.02 255);
+  --secondary-hover: oklch(0.91 0.005 85);
+  
+  --muted: oklch(0.95 0.005 85);
+  --muted-foreground: oklch(0.5 0.01 255);
+  
+  --accent: oklch(0.95 0.005 85);
+  --accent-foreground: oklch(0.35 0.02 255);
+  
+  /* Destructive - Rojo coral elegante (errores, negativos) */
+  --destructive: oklch(0.55 0.18 25);
+  --destructive-foreground: oklch(0.985 0 0);
+  --destructive-hover: oklch(0.5 0.19 25);
+  --destructive-muted: oklch(0.96 0.05 25);
+  
+  /* Warning - Ámbar elegante (advertencias) */
+  --warning: oklch(0.68 0.14 75);
+  --warning-foreground: oklch(0.985 0 0);
+  --warning-muted: oklch(0.97 0.05 75);
+  
+  /* Success - Verde esmeralda (éxitos) */
+  --success: oklch(0.52 0.12 155);
+  --success-foreground: oklch(0.985 0 0);
+  --success-muted: oklch(0.93 0.05 155);
+  
+  --border: oklch(0.9 0.005 85);
+  --input: oklch(0.92 0.005 85);
+  --ring: oklch(0.42 0.12 155);
+  
+  /* Charts - Paleta coherente */
+  --chart-1: oklch(0.42 0.12 155);
+  --chart-2: oklch(0.58 0.15 240);
+  --chart-3: oklch(0.68 0.14 75);
+  --chart-4: oklch(0.55 0.18 25);
+  --chart-5: oklch(0.65 0.12 300);
+  
+  /* Sidebar specific */
+  --sidebar-bg: oklch(0.16 0.02 255);
+  --sidebar-fg: oklch(0.92 0.01 255);
+  --sidebar-muted: oklch(0.65 0.01 255);
+  --sidebar-border: oklch(0.25 0.02 255);
+  --sidebar-active: oklch(0.42 0.12 155);
+  --sidebar-active-fg: oklch(0.985 0 0);
+  --sidebar-hover: oklch(0.22 0.02 255);
+  
+  /* Fonts */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+.dark {
+  /* Dark theme - Elegante y suave para la vista */
+  --background: oklch(0.08 0.01 255);
+  --foreground: oklch(0.95 0.01 255);
+  
+  --card: oklch(0.11 0.01 255);
+  --card-foreground: oklch(0.95 0.01 255);
+  --card-border: oklch(0.18 0.01 255);
+  
+  --popover: oklch(0.11 0.01 255);
+  --popover-foreground: oklch(0.95 0.01 255);
+  
+  --primary: oklch(0.55 0.13 155);
+  --primary-foreground: oklch(0.08 0.01 255);
+  --primary-hover: oklch(0.6 0.14 155);
+  --primary-muted: oklch(0.22 0.08 155);
+  
+  --secondary: oklch(0.16 0.01 255);
+  --secondary-foreground: oklch(0.85 0.01 255);
+  --secondary-hover: oklch(0.2 0.01 255);
+  
+  --muted: oklch(0.16 0.01 255);
+  --muted-foreground: oklch(0.6 0.01 255);
+  
+  --accent: oklch(0.16 0.01 255);
+  --accent-foreground: oklch(0.85 0.01 255);
+  
+  --destructive: oklch(0.58 0.18 25);
+  --destructive-foreground: oklch(0.985 0 0);
+  --destructive-hover: oklch(0.63 0.19 25);
+  --destructive-muted: oklch(0.2 0.08 25);
+  
+  --warning: oklch(0.72 0.14 75);
+  --warning-foreground: oklch(0.08 0.01 255);
+  --warning-muted: oklch(0.22 0.08 75);
+  
+  --success: oklch(0.58 0.12 155);
+  --success-foreground: oklch(0.08 0.01 255);
+  --success-muted: oklch(0.2 0.08 155);
+  
+  --border: oklch(0.2 0.01 255);
+  --input: oklch(0.18 0.01 255);
+  --ring: oklch(0.55 0.13 155);
+  
+  --chart-1: oklch(0.55 0.13 155);
+  --chart-2: oklch(0.62 0.15 240);
+  --chart-3: oklch(0.72 0.14 75);
+  --chart-4: oklch(0.58 0.18 25);
+  --chart-5: oklch(0.68 0.12 300);
+  
+  --sidebar-bg: oklch(0.06 0.01 255);
+  --sidebar-fg: oklch(0.95 0.01 255);
+  --sidebar-muted: oklch(0.6 0.01 255);
+  --sidebar-border: oklch(0.15 0.01 255);
+  --sidebar-active: oklch(0.55 0.13 155);
+  --sidebar-active-fg: oklch(0.08 0.01 255);
+  --sidebar-hover: oklch(0.12 0.01 255);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* ========================================
+   BASE STYLES
+   ======================================== */
+
+* {
+  border-color: var(--border);
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
-  background: var(--background);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  background-color: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+/* Focus visible styles - Elegante y accesible */
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Selection */
+::selection {
+  background-color: var(--primary-muted);
+  color: var(--primary);
+}
+
+/* Custom scrollbar - Elegante */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--muted-foreground);
+  border-radius: 4px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--foreground);
+}
+
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* Firefox scrollbar */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted-foreground) transparent;
+}
+
+/* ========================================
+   TYPOGRAPHY
+   ======================================== */
+
+h1, h2, h3, h4, h5, h6 {
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: var(--foreground);
+}
+
+h1 { font-size: clamp(1.875rem, 2vw + 1rem, 2.5rem); }
+h2 { font-size: clamp(1.5rem, 1.5vw + 0.875rem, 2rem); }
+h3 { font-size: clamp(1.25rem, 1vw + 0.75rem, 1.5rem); }
+h4 { font-size: clamp(1.125rem, 0.75vw + 0.625rem, 1.25rem); }
+
+/* ========================================
+   ANIMATIONS - Sutiles y profesionales
+   ======================================== */
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slide-in-from-top {
+  from { transform: translateY(-8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes slide-in-from-bottom {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+@keyframes slide-in-from-left {
+  from { transform: translateX(-8px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes zoom-in {
+  from { transform: scale(0.97); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.animate-fade-in { animation: fade-in 0.2s ease-out; }
+.animate-slide-in-from-top { animation: slide-in-from-top 0.3s ease-out; }
+.animate-slide-in-from-bottom { animation: slide-in-from-bottom 0.3s ease-out; }
+.animate-slide-in-from-left { animation: slide-in-from-left 0.3s ease-out; }
+.animate-zoom-in { animation: zoom-in 0.2s ease-out; }
+.animate-pulse-soft { animation: pulse-soft 2s ease-in-out infinite; }
+.animate-shimmer { 
+  background: linear-gradient(90deg, var(--muted) 25%, var(--secondary) 50%, var(--muted) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+
+/* Staggered entrance for lists */
+.stagger-1 { animation-delay: 0ms; }
+.stagger-2 { animation-delay: 50ms; }
+.stagger-3 { animation-delay: 100ms; }
+.stagger-4 { animation-delay: 150ms; }
+.stagger-5 { animation-delay: 200ms; }
+.stagger-6 { animation-delay: 250ms; }
+
+/* ========================================
+   COMPONENT UTILITIES
+   ======================================== */
+
+/* Glass effect for modals/overlays */
+.glass {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+}
+
+.dark .glass {
+  background: rgba(8, 10, 20, 0.85);
+}
+
+/* Gradient text */
+.gradient-text {
+  background: linear-gradient(135deg, var(--primary), var(--chart-2));
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+/* Subtle shadow system */
+.shadow-xs { box-shadow: 0 1px 2px rgb(0 0 0 / 0.03); }
+.shadow-sm { box-shadow: 0 1px 3px rgb(0 0 0 / 0.05), 0 1px 2px rgb(0 0 0 / 0.03); }
+.shadow-md { box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.05), 0 2px 4px -2px rgb(0 0 0 / 0.03); }
+.shadow-lg { box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.05), 0 4px 6px -4px rgb(0 0 0 / 0.03); }
+.shadow-xl { box-shadow: 0 20px 25px -5px rgb(0 0 0 / 0.05), 0 8px 10px -6px rgb(0 0 0 / 0.03); }
+
+/* Table improvements */
+.table-container {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Form improvements */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  opacity: 1;
+}
+
+/* Print styles */
+@media print {
+  .no-print { display: none !important; }
+  .sidebar, .header, .bottom-nav, .fab { display: none !important; }
+  main { padding: 0 !important; }
+}
+
+/* ========================================
+   REDUCED MOTION
+   ======================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ========================================
+   HIGH CONTRAST MODE
+   ======================================== */
+
+@media (prefers-contrast: high) {
+  :root {
+    --border: oklch(0.5 0 0);
+    --ring: oklch(0.3 0 0);
+  }
+  .dark {
+    --border: oklch(0.7 0 0);
+    --ring: oklch(0.8 0 0);
+  }
 }

@@ -1,0 +1,77 @@
+import { NextRequest, NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+import { formatCurrency, formatPercent, groupByMonth } from '@/lib/calculations'
+
+// GET /api/dashboard - Get dashboard metrics
+export async function GET(request: NextRequest) {
+  try {
+    const { searchParams } = new URL(request.url)
+    const userId = searchParams.get('userId') || 'demo-user'
+    const monthsBack = parseInt(searchParams.get('months') || '12')
+
+    // Fetch all data in parallel
+    const [products, opportunities] = await Promise.all([
+      prisma.product.findMany({
+        where: { userId },
+        orderBy: { purchaseDate: 'asc' },
+      }),
+      prisma.opportunity.findMany({
+        where: { userId },
+        orderBy: { detectionDate: 'desc' },
+      }),
+    ])
+
+    // Calculate metrics
+    const soldProducts = products.filter(p => p.status === 'SOLD')
+    const inventoryProducts = products.filter(p => p.status !== 'SOLD' && p.status !== 'LOST')
+    const listedProducts = products.filter(p => p.status === 'LISTED')
+
+    const totalProfit = soldProducts.reduce((sum, p) => sum + (p.profit || 0), 0)
+    const investedCapital = products.reduce((sum, p) => sum + p.totalCost, 0)
+    const inventoryValue = inventoryProducts.reduce((sum, p) => sum + (p.salePrice || p.totalCost), 0)
+    const productsForSale = listedProducts.length
+    const productsSold = soldProducts.length
+    const avgProfitPerOp = productsSold > 0 ? totalProfit / productsSold : 0
+    const profitability = investedCapital > 0 ? (totalProfit / investedCapital) * 100 : 0
+    const savedOpportunities = opportunities.filter(o => o.status === 'PENDING' || o.status === 'CONTACTING').length
+
+    // Monthly data for charts
+    const monthlyProfit = soldProducts
+      .filter(p => p.saleDate)
+      .map(p => ({
+        date: new Date(p.saleDate!),
+        value: p.profit || 0,
+      }))
+
+    const monthlyInvested = products.map(p => ({
+      date: new Date(p.purchaseDate),
+      value: p.totalCost,
+    }))
+
+    const profitByMonth = groupByMonth(monthlyProfit, monthsBack)
+    const investedByMonth = groupByMonth(monthlyInvested, monthsBack)
+
+    // Combine monthly data
+    const monthlyData = profitByMonth.map(p => ({
+      month: p.month,
+      profit: p.value,
+      invested: investedByMonth.find(i => i.month === p.month)?.value || 0,
+    }))
+
+    return NextResponse.json({
+      totalProfit,
+      investedCapital,
+      inventoryValue,
+      productsForSale,
+      productsSold,
+      avgProfitPerOp,
+      profitability,
+      savedOpportunities,
+      monthlyData,
+      recentOpportunities: opportunities.slice(0, 5),
+    })
+  } catch (error) {
+    console.error('Error fetching dashboard data:', error)
+    return NextResponse.json({ error: 'Error al obtener datos del dashboard' }, { status: 500 })
+  }
+}

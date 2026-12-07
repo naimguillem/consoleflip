@@ -1,0 +1,709 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  products      Product[]
+  opportunities Opportunity[]
+  marketPrices  MarketPrice[]
+  lots          Lot[]
+  valuationConfig ValuationConfig?
+  csvImports    CsvImport[]
+}
+
+model Product {
+  id              String    @id @default(cuid())
+  name            String
+  model           String
+  variant         String?
+  capacity        String?
+  edition         String?
+  condition       Condition
+  purchasePrice   Float
+  shippingCost    Float     @default(0)
+  repairCost      Float     @default(0)
+  accessoriesCost Float     @default(0)
+  otherCosts      Float     @default(0)
+  totalCost       Float
+  purchaseDate    DateTime  @default(now())
+  purchasePlatform Platform
+  purchaseUrl     String?
+  status          ProductStatus @default(IN_INVENTORY)
+  salePrice       Float?
+  salePlatform    Platform?
+  saleDate        DateTime?
+  saleFees        Float     @default(0)
+  profit          Float?
+  daysToSell      Int?
+  notes           String?
+  photos          Json      @default("[]")
+  isHistorical    Boolean   @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lotId           String?
+  lot             Lot?      @relation(fields: [lotId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([status])
+  @@index([model, variant])
+  @@index([isHistorical])
+}
+
+model Lot {
+  id          String    @id @default(cuid())
+  name        String
+  purchasePrice Float
+  purchaseDate DateTime @default(now())
+  purchasePlatform Platform
+  purchaseUrl  String?
+  notes       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  products    Product[]
+
+  @@index([userId])
+}
+
+model Opportunity {
+  id                  String            @id @default(cuid())
+  name                String
+  model               String
+  variant             String?
+  capacity            String?
+  edition             String?
+  platform            Platform
+  url                 String
+  listedPrice         Float
+  condition           Condition
+  estimatedMarketPrice Float?
+  maxRecommendedPrice Float?
+  potentialProfit     Float?
+  potentialMargin     Float?
+  detectionDate       DateTime          @default(now())
+  notes               String?
+  status              OpportunityStatus @default(PENDING)
+  rating              OpportunityRating @default(UNKNOWN)
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  userId              String
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([rating])
+  @@index([model, variant])
+}
+
+model MarketPrice {
+  id              String        @id @default(cuid())
+  model           String
+  variant         String?
+  capacity        String?
+  edition         String?
+  condition       Condition
+  platform        Platform
+  listedPrice     Float
+  soldPrice       Float?
+  sourceUrl       String?
+  date            DateTime      @default(now())
+  notes           String?
+  isSold          Boolean       @default(false)
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([model, variant, condition])
+  @@index([platform])
+}
+
+enum Condition {
+  NEW
+  LIKE_NEW
+  GOOD
+  FAIR
+  POOR
+  FOR_PARTS
+}
+
+enum ProductStatus {
+  IN_INVENTORY
+  LISTED
+  SOLD
+  RETURNED
+  LOST
+}
+
+enum OpportunityStatus {
+  PENDING
+  CONTACTING
+  BOUGHT
+  DISCARDED
+  EXPIRED
+}
+
+enum OpportunityRating {
+  GOOD
+  QUESTIONABLE
+  NOT_PROFITABLE
+  UNKNOWN
+}
+
+enum Platform {
+  VINTED
+  WALLAPOP
+  EBAY
+  FACEBOOK_MARKETPLACE
+  CASH_CONVERTERS
+  GAME
+  CEC
+  OTHER
+}
+
+enum PlatformFamily {
+  NDS
+  NDS_LITE
+  NDSI
+  NDSI_XL
+  N3DS
+  N3DS_XL
+  N2DS
+  NEW_N3DS
+  NEW_N3DS_XL
+  NEW_N2DS_XL
+  GB_DMG
+  GB_POCKET
+  GB_COLOR
+  GBA
+  GBA_SP_AGS001
+  GBA_SP_AGS101
+  GB_MICRO
+  PSP_1000
+  PSP_2000
+  PSP_3000
+  PSP_GO
+  VITA_1000
+  VITA_2000
+  NES
+  SNES
+  N64
+  GAMECUBE
+}
+
+enum ProductCategory {
+  CONSOLE
+  GAME
+  CONTROLLER
+  CABLE
+  ACCESSORY
+  MEMORY_CARD
+  EXPANSION
+  BOX_MANUAL
+  BUNDLE
+}
+
+enum Region {
+  PAL_ES
+  PAL_UK
+  PAL_FR
+  PAL_DE
+  PAL_IT
+  PAL_NL
+  PAL_EU_MULTI
+  NTSC_U
+  NTSC_J
+  NTSC_KR
+  REGION_FREE
+  UNKNOWN
+}
+
+enum RetroCondition {
+  MINT
+  EXCELLENT
+  GOOD
+  FAIR
+  POOR
+  FOR_PARTS
+  SEALED
+  CIB
+  COMPLETE_NO_BOX
+  CARTRIDGE_ONLY
+  BOX_ONLY
+  MANUAL_ONLY
+  CASE_ONLY
+}
+
+enum Completeness {
+  COMPLETE
+  INCOMPLETE
+  UNKNOWN
+}
+
+enum MediaType {
+  CARTRIDGE
+  UMD
+  CARD
+  DISC
+  DIGITAL
+}
+
+enum PriceType {
+  LISTED_PRICE
+  SOLD_PRICE
+  OFFER_ACCEPTED
+  ASKING_PRICE
+  BUYBACK_PRICE
+  TRADE_IN_PRICE
+  ESTIMATED_VALUE
+}
+
+enum SaleFormat {
+  AUCTION
+  BUY_IT_NOW
+  BEST_OFFER
+  PRIVATE_SALE
+  RETAIL
+  UNKNOWN
+}
+
+enum Confidence {
+  VERY_HIGH
+  HIGH
+  MEDIUM
+  LOW
+  VERY_LOW
+}
+
+enum SourceType {
+  MARKETPLACE_SOLD
+  BUYBACK_STORE
+  PRICE_GUIDE
+  AUCTION_HOUSE
+  COMMUNITY
+  MANUAL
+  IMPORTED_CSV
+}
+
+enum ImportTarget {
+  CONSOLE
+  GAME
+  PRICE_ENTRY
+}
+
+enum ImportStatus {
+  PENDING
+  PREVIEW_READY
+  PREVIEW_REJECTED
+  PROCESSING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+}
+
+enum RowStatus {
+  PENDING
+  MATCHED
+  NEW_CONSOLE
+  NEW_GAME
+  NEW_VARIANT
+  AMBIGUOUS
+  INVALID_DATA
+  SKIPPED
+  IMPORTED
+  ERROR
+}
+
+enum MatchMethod {
+  EXACT_CODE
+  EXACT_BARCODE
+  FUZZY_TITLE
+  FUZZY_MODEL
+  MANUAL
+  AI_SUGGESTED
+}
+
+enum SyncStatus {
+  RUNNING
+  COMPLETED
+  COMPLETED_WITH_ERRORS
+  FAILED
+  CANCELLED
+}
+
+model ConsoleModel {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  family          PlatformFamily
+  commercialName  String
+  modelCode       String?
+  manufacturer    String   @default("Nintendo")
+  screenType      String?
+  screenSize      String?
+  hasBacklight    Boolean?
+  hasFrontlight   Boolean?
+  resolution      String?
+  cpu             String?
+  ram             String?
+  storage         String?
+  batteryLife     String?
+  weight          String?
+  dimensions      String?
+  colors          Json
+  distinguishingFeatures Json
+  releaseDate     DateTime?
+  releaseRegion   Json
+  discontinuedDate DateTime?
+  playsGamesOf    Json
+  requiresAccessory Json
+  imageUrl        String?
+  imageCredit     String?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  variants        ConsoleVariant[]
+
+  @@index([family])
+  @@index([modelCode])
+}
+
+model ConsoleVariant {
+  id              String   @id @default(cuid())
+  consoleModelId  String
+  consoleModel    ConsoleModel @relation(fields: [consoleModelId], references: [id], onDelete: Cascade)
+  variantName     String
+  color           String?
+  edition         String?
+  includedItems   Json
+  condition       RetroCondition
+  region          Region
+  subRegion       String?
+  language        String?
+  boxArtHash      String?
+  serialPrefix    String?
+  imageUrl        String?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  priceEntries    PriceEntry[] @relation("ConsoleVariantPriceEntries")
+  priceAggregates PriceAggregate[] @relation("ConsoleVariantAggregates")
+
+  @@unique([consoleModelId, variantName, color, edition, condition, region])
+  @@index([consoleModelId])
+}
+
+model Game {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  title           String
+  normalizedTitle String
+  platformFamily  PlatformFamily
+  productCode     String?
+  barcode         String?
+  developer       String?
+  publisher       String?
+  genre           String?
+  players         Int?
+  releaseDate     DateTime?
+  edition         String?
+  variant         String?
+  region          Region   @default(PAL_ES)
+  subRegion       String?
+  languages       Json
+  mediaType       MediaType @default(CARTRIDGE)
+  description     String?
+  imageUrl        String?
+  imageBackUrl    String?
+  imageCartUrl    String?
+  imageCredit     String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  variants        GameVariant[]
+
+  @@index([platformFamily])
+  @@index([normalizedTitle])
+  @@index([productCode])
+  @@index([barcode])
+}
+
+model GameVariant {
+  id              String   @id @default(cuid())
+  gameId          String
+  game            Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  condition       RetroCondition
+  completeness    Completeness @default(UNKNOWN)
+  includedItems   Json
+  missingItems    Json?
+  region          Region
+  subRegion       String?
+  languages       Json
+  boxVariant      String?
+  sealType        String?
+  cartLabel       String?
+  notes           String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  priceEntries    PriceEntry[] @relation("GameVariantPriceEntries")
+  priceAggregates PriceAggregate[] @relation("GameVariantAggregates")
+
+  @@unique([gameId, condition, region, subRegion, boxVariant])
+  @@index([gameId])
+}
+
+model PriceEntry {
+  id              String   @id @default(cuid())
+  consoleVariantId String?
+  consoleVariant   ConsoleVariant? @relation("ConsoleVariantPriceEntries", fields: [consoleVariantId], references: [id], onDelete: Cascade)
+  gameVariantId    String?
+  gameVariant      GameVariant? @relation("GameVariantPriceEntries", fields: [gameVariantId], references: [id], onDelete: Cascade)
+  accessoryType    String?
+  accessoryPlatform PlatformFamily?
+  price           Int
+  currency        String   @default("EUR")
+  priceType       PriceType
+  condition       RetroCondition
+  region          Region
+  sourceId        String
+  source          PriceSource @relation(fields: [sourceId], references: [id])
+  sourceUrl       String?
+  sourceReference String?
+  saleDate        DateTime?
+  isSold          Boolean  @default(false)
+  saleFormat      SaleFormat?
+  shippingCost    Int?
+  fees            Int?
+  lotSize         Int      @default(1)
+  lotDescription  String?
+  confidence      Confidence @default(MEDIUM)
+  verified        Boolean  @default(false)
+  notes           String?
+  importedAt      DateTime @default(now())
+  importBatchId   String?
+
+  @@index([consoleVariantId, condition, region, isSold])
+  @@index([gameVariantId, condition, region, isSold])
+  @@index([sourceId, importedAt])
+  @@index([saleDate])
+}
+
+model PriceSource {
+  id              String   @id @default(cuid())
+  slug            String   @unique
+  name            String
+  type            SourceType
+  baseUrl         String?
+  requiresAuth    Boolean  @default(false)
+  license         String?
+  isActive        Boolean  @default(true)
+  lastSyncAt      DateTime?
+
+  entries         PriceEntry[]
+  syncLogs        PriceSyncLog[]
+
+  @@index([slug])
+}
+
+model PriceSyncLog {
+  id            String   @id @default(cuid())
+  sourceId      String
+  source        PriceSource @relation(fields: [sourceId], references: [id], onDelete: Cascade)
+  startedAt     DateTime @default(now())
+  finishedAt    DateTime?
+  status        SyncStatus @default(RUNNING)
+  itemsProcessed Int     @default(0)
+  itemsCreated   Int     @default(0)
+  itemsUpdated   Int     @default(0)
+  itemsSkipped   Int     @default(0)
+  itemsErrors    Int     @default(0)
+  errorLog      String?
+
+  @@index([sourceId, startedAt])
+}
+
+model PriceAggregate {
+  id              String   @id @default(cuid())
+  consoleVariantId String? @unique
+  consoleVariant   ConsoleVariant? @relation("ConsoleVariantAggregates", fields: [consoleVariantId], references: [id], onDelete: Cascade)
+  gameVariantId    String? @unique
+  gameVariant      GameVariant? @relation("GameVariantAggregates", fields: [gameVariantId], references: [id], onDelete: Cascade)
+  accessoryKey     String? @unique
+  condition       RetroCondition
+  region          Region
+  subRegion       String?
+
+  soldCount       Int      @default(0)
+  soldMin         Int?
+  soldMax         Int?
+  soldMedian      Int?
+  soldMean        Int?
+  soldP25         Int?
+  soldP75         Int?
+  soldStdDev      Float?
+
+  listedCount     Int      @default(0)
+  listedMin       Int?
+  listedMax       Int?
+  listedMedian    Int?
+  listedMean      Int?
+
+  buybackCount    Int      @default(0)
+  buybackMin      Int?
+  buybackMax      Int?
+  buybackMedian   Int?
+
+  confidence      Confidence @default(LOW)
+  lastSaleDate    DateTime?
+  lastListedDate  DateTime?
+  lastUpdated     DateTime @default(now()) @updatedAt
+  dataQualityScore Float   @default(0)
+
+  recommendedBuyPrice    Int?
+  recommendedSellPrice   Int?
+  targetMarginPct        Float @default(30)
+
+  @@index([consoleVariantId])
+  @@index([gameVariantId])
+  @@index([accessoryKey])
+  @@index([lastUpdated])
+}
+
+model CsvImportTemplate {
+  id              String   @id @default(cuid())
+  name            String   @unique
+  description     String?
+  targetType      ImportTarget
+  sourceType      SourceType
+  columnMapping   Json
+  requiredColumns Json
+  validationRules Json?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  imports         CsvImport[]
+}
+
+model CsvImport {
+  id              String   @id @default(cuid())
+  templateId      String
+  template        CsvImportTemplate @relation(fields: [templateId], references: [id])
+  userId          String
+  user            User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status          ImportStatus @default(PENDING)
+  fileName        String
+  fileSize        Int
+  totalRows       Int      @default(0)
+  processedRows   Int      @default(0)
+  createdRows     Int      @default(0)
+  updatedRows     Int      @default(0)
+  skippedRows     Int      @default(0)
+  errorRows       Int      @default(0)
+  errors          Json?
+  previewData     Json?
+  startedAt       DateTime?
+  finishedAt      DateTime?
+  createdAt       DateTime @default(now())
+
+  rows            CsvImportRow[]
+  @@index([userId, createdAt])
+}
+
+model CsvImportRow {
+  id                String   @id @default(cuid())
+  importId          String
+  import            CsvImport @relation(fields: [importId], references: [id], onDelete: Cascade)
+  rowNumber         Int
+  rawData           Json
+  parsedData        Json?
+  status            RowStatus @default(PENDING)
+  matchedConsoleId  String?
+  matchedGameId     String?
+  matchedVariantId  String?
+  matchConfidence   Float?
+  matchMethod       MatchMethod?
+  errorMessage      String?
+  createdAt         DateTime @default(now())
+
+  @@index([importId, rowNumber])
+}
+
+model ValuationConfig {
+  id                  String   @id @default(cuid())
+  userId              String   @unique
+  user                User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  targetMarginPct     Float    @default(35)
+  targetRoiPct        Float    @default(60)
+  maxRiskPct          Float    @default(25)
+  defaultShippingCost Int      @default(550)
+  defaultPlatformFee  Float    @default(5)
+  defaultCleaningCost Int      @default(300)
+  defaultTestingCost  Int      @default(200)
+  defaultRepairBudget Int      @default(1000)
+  useMedianOverMean   Boolean  @default(true)
+  requireMinSales     Int      @default(3)
+  confidenceThreshold Confidence @default(MEDIUM)
+  excludeOutliers     Boolean  @default(true)
+  outlierStdDev       Float    @default(2.0)
+  preferredSources    Json     @default("[\"vinted-sold\", \"ebay-sold\", \"cex-buyback\", \"wallapop-sold\"]")
+  ignoredSources      Json     @default("[]")
+  platformOverrides   Json?
+  updatedAt           DateTime @updatedAt
+}
+
+model ValuationResult {
+  id              String   @id @default(cuid())
+  consoleVariantId String?
+  gameVariantId    String?
+  accessoryKey     String?
+  condition       RetroCondition
+  region          Region
+  configSnapshot  Json
+  marketValue     Int
+  marketValueLow  Int
+  marketValueHigh Int
+  confidence      Confidence
+  maxBuyPrice     Int
+  recommendedBuy  Int
+  estimatedCosts  Int
+  riskAdjustment  Int
+  estimatedSellPrice Int
+  estimatedFees   Int
+  estimatedShipping Int
+  netProceeds     Int
+  grossMargin     Float
+  netMargin       Float
+  roi             Float
+  daysToSellEstimate Int?
+  comparableCount Int
+  sourcesUsed     Json
+  warnings        Json
+  calculatedAt    DateTime @default(now())
+  expiresAt       DateTime
+
+  @@index([consoleVariantId, condition, region])
+  @@index([gameVariantId, condition, region])
+  @@index([accessoryKey, condition, region])
+  @@index([expiresAt])
+}

@@ -9,8 +9,22 @@ export async function GET(request: NextRequest) {
 
   try {
     const { searchParams } = new URL(request.url)
-    const userId = searchParams.get('userId') || 'demo-user'
     const monthsBack = parseInt(searchParams.get('months') || '12')
+
+    // Find demo user by email (not hardcoded ID)
+    const demoUser = await prisma.user.findUnique({
+      where: { email: 'demo@consoleflip.com' },
+      select: { id: true }
+    })
+
+    if (!demoUser) {
+      return NextResponse.json(
+        { error: 'Usuario demo no encontrado. Ejecuta el seed.' },
+        { status: 404 }
+      )
+    }
+
+    const userId = demoUser.id
 
     // Fetch all data in parallel
     const [products, opportunities] = await Promise.all([
@@ -75,6 +89,9 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('Error fetching dashboard data:', error)
-    return NextResponse.json({ error: 'Error al obtener datos del dashboard' }, { status: 500 })
+    return NextResponse.json(
+      { error: 'Error al obtener datos del dashboard', details: error instanceof Error ? error.message : 'Unknown error' },
+      { status: 500 }
+    )
   }
 }

@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
     }
 
     const userId = demoUser.id
+    console.log('[Dashboard] UserID:', userId)
 
     // Fetch all data in parallel
     const [products, opportunities] = await Promise.all([
@@ -37,6 +38,8 @@ export async function GET(request: NextRequest) {
         orderBy: { detectionDate: 'desc' },
       }),
     ])
+
+    console.log('[Dashboard] Products:', products.length, 'Opportunities:', opportunities.length)
 
     // Calculate metrics
     const soldProducts = products.filter(p => p.status === 'SOLD')
@@ -88,7 +91,7 @@ export async function GET(request: NextRequest) {
       recentOpportunities: opportunities.slice(0, 5),
     })
   } catch (error) {
-    console.error('Error fetching dashboard data:', error)
+    console.error('[Dashboard] Error fetching dashboard data:', error)
     return NextResponse.json(
       { error: 'Error al obtener datos del dashboard', details: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }

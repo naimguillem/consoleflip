@@ -1,14 +1,14 @@
-'use client'
+﻿"use client"
 
-import * as React from 'react'
-import { useState, useCallback } from 'react'
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Badge } from '@/components/ui/badge'
-import { cn } from '@/lib/utils'
+import * as React from "react"
+import { useState, useCallback } from "react"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Badge } from "@/components/ui/badge"
+import { cn } from "@/lib/utils"
 import {
   Camera,
   Image,
@@ -20,42 +20,43 @@ import {
   ChevronRight,
   ExternalLink,
   X,
-} from 'lucide-react'
-import Link from 'next/link'
-import { recognizeImage } from '@/lib/retro/recognition/client'
+} from "lucide-react"
+import Link from "next/link"
+import { recognizeImage } from "@/lib/retro/recognition/client"
+import { formatCurrency } from "@/lib/calculations"
 
 const CONDITIONS = [
-  { value: 'MINT', label: 'Mint' },
-  { value: 'EXCELLENT', label: 'Excellent' },
-  { value: 'GOOD', label: 'Good' },
-  { value: 'FAIR', label: 'Fair' },
-  { value: 'POOR', label: 'Poor' },
-  { value: 'FOR_PARTS', label: 'Para piezas' },
-  { value: 'SEALED', label: 'Sellado' },
-  { value: 'CIB', label: 'CIB' },
-  { value: 'COMPLETE_NO_BOX', label: 'Completo sin caja' },
-  { value: 'CARTRIDGE_ONLY', label: 'Solo cartucho' },
-  { value: 'BOX_ONLY', label: 'Solo caja' },
-  { value: 'MANUAL_ONLY', label: 'Solo manual' },
-  { value: 'CASE_ONLY', label: 'Solo estuche' },
+  { value: "MINT", label: "Mint" },
+  { value: "EXCELLENT", label: "Excellent" },
+  { value: "GOOD", label: "Good" },
+  { value: "FAIR", label: "Fair" },
+  { value: "POOR", label: "Poor" },
+  { value: "FOR_PARTS", label: "Para piezas" },
+  { value: "SEALED", label: "Sellado" },
+  { value: "CIB", label: "CIB" },
+  { value: "COMPLETE_NO_BOX", label: "Completo sin caja" },
+  { value: "CARTRIDGE_ONLY", label: "Solo cartucho" },
+  { value: "BOX_ONLY", label: "Solo caja" },
+  { value: "MANUAL_ONLY", label: "Solo manual" },
+  { value: "CASE_ONLY", label: "Solo estuche" },
 ]
 
 const REGIONS = [
-  { value: 'PAL_ES', label: 'PAL España' },
-  { value: 'PAL_UK', label: 'PAL UK' },
-  { value: 'PAL_FR', label: 'PAL Francia' },
-  { value: 'PAL_DE', label: 'PAL Alemania' },
-  { value: 'PAL_IT', label: 'PAL Italia' },
-  { value: 'PAL_NL', label: 'PAL Países Bajos' },
-  { value: 'PAL_EU_MULTI', label: 'PAL EU Multi' },
-  { value: 'NTSC_U', label: 'NTSC-U (América)' },
-  { value: 'NTSC_J', label: 'NTSC-J (Japón)' },
-  { value: 'REGION_FREE', label: 'Region Free' },
-  { value: 'UNKNOWN', label: 'Desconocida' },
+  { value: "PAL_ES", label: "PAL España" },
+  { value: "PAL_UK", label: "PAL UK" },
+  { value: "PAL_FR", label: "PAL Francia" },
+  { value: "PAL_DE", label: "PAL Alemania" },
+  { value: "PAL_IT", label: "PAL Italia" },
+  { value: "PAL_NL", label: "PAL Países Bajos" },
+  { value: "PAL_EU_MULTI", label: "PAL EU Multi" },
+  { value: "NTSC_U", label: "NTSC-U (América)" },
+  { value: "NTSC_J", label: "NTSC-J (Japón)" },
+  { value: "REGION_FREE", label: "Region Free" },
+  { value: "UNKNOWN", label: "Desconocida" },
 ]
 
 interface RecognitionResult {
-  type: 'CONSOLE' | 'GAME' | 'ACCESSORY' | 'UNKNOWN'
+  type: "CONSOLE" | "GAME" | "ACCESSORY" | "UNKNOWN"
   confidence: number
   matchedId: string
   matchedVariantId?: string
@@ -81,77 +82,67 @@ interface ValuationPreview {
   warnings: string[]
 }
 
-function formatPrice(cents: number | null): string {
-  if (!cents) return '—'
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(cents / 100)
-}
-
 function getStatusBadge(status: string) {
-  const variants: Record<string, 'default' | 'success' | 'warning' | 'destructive' | 'outline' | 'secondary'> = {
-    MATCHED: 'success',
-    NEW_CONSOLE: 'secondary',
-    NEW_GAME: 'secondary',
-    NEW_VARIANT: 'secondary',
-    PENDING: 'warning',
-    AMBIGUOUS: 'warning',
-    INVALID_DATA: 'destructive',
-    SKIPPED: 'outline',
-    IMPORTED: 'success',
-    ERROR: 'destructive',
+  const variants: Record<string, "default" | "success" | "warning" | "destructive" | "outline" | "secondary"> = {
+    MATCHED: "success",
+    NEW_CONSOLE: "secondary",
+    NEW_GAME: "secondary",
+    NEW_VARIANT: "secondary",
+    PENDING: "warning",
+    AMBIGUOUS: "warning",
+    INVALID_DATA: "destructive",
+    SKIPPED: "outline",
+    IMPORTED: "success",
+    ERROR: "destructive",
   }
   const labels: Record<string, string> = {
-    MATCHED: 'Coincide',
-    NEW_CONSOLE: 'Nueva consola',
-    NEW_GAME: 'Nuevo juego',
-    NEW_VARIANT: 'Nueva variante',
-    PENDING: 'Pendiente',
-    AMBIGUOUS: 'Ambiguo',
-    INVALID_DATA: 'Datos inválidos',
-    SKIPPED: 'Saltado',
-    IMPORTED: 'Importado',
-    ERROR: 'Error',
+    MATCHED: "Coincide",
+    NEW_CONSOLE: "Nueva consola",
+    NEW_GAME: "Nuevo juego",
+    NEW_VARIANT: "Nueva variante",
+    PENDING: "Pendiente",
+    AMBIGUOUS: "Ambiguo",
+    INVALID_DATA: "Datos inválidos",
+    SKIPPED: "Saltado",
+    IMPORTED: "Importado",
+    ERROR: "Error",
   }
-  return <Badge variant={variants[status] || 'outline'} className="text-xs">{labels[status] || status}</Badge>
+  return <Badge variant={variants[status] || "outline"} className="text-xs">{labels[status] || status}</Badge>
 }
 
 function getMethodBadge(method: string) {
   const labels: Record<string, string> = {
-    EXACT_CODE: 'Código exacto',
-    EXACT_BARCODE: 'Código barras exacto',
-    FUZZY_TITLE: 'Título similar',
-    FUZZY_MODEL: 'Modelo similar',
-    MANUAL: 'Manual',
-    AI_SUGGESTED: 'IA sugerida',
-    NONE: 'Sin match',
+    EXACT_CODE: "Código exacto",
+    EXACT_BARCODE: "Código barras exacto",
+    FUZZY_TITLE: "Título similar",
+    FUZZY_MODEL: "Modelo similar",
+    MANUAL: "Manual",
+    AI_SUGGESTED: "IA sugerida",
+    NONE: "Sin match",
   }
   return <Badge variant="outline" className="text-xs">{labels[method] || method}</Badge>
 }
 
-function formatPrice(cents: number | null): string {
-  if (!cents) return '—'
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(cents / 100)
-}
-
 export default function ScanPage() {
-  const [image, setImage] = useState<File | null>(null)
-  const [preview, setPreview] = useState<string | null>(null)
-  const [results, setResults] = useState<RecognitionResult[]>([])
-  const [selectedResult, setSelectedResult] = useState<RecognitionResult | null>(null)
-  const [valuation, setValuation] = useState<any | null>(null)
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [condition, setCondition] = useState<'GOOD'>('GOOD')
-  const [region, setRegion] = useState<'PAL_ES'>('PAL_ES')
+  const [image, setImage] = React.useState<File | null>(null)
+  const [preview, setPreview] = React.useState<string | null>(null)
+  const [results, setResults] = React.useState<RecognitionResult[]>([])
+  const [selectedResult, setSelectedResult] = React.useState<RecognitionResult | null>(null)
+  const [valuation, setValuation] = React.useState<any | null>(null)
+  const [loading, setLoading] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+  const [condition, setCondition] = React.useState<"GOOD">("GOOD")
+  const [region, setRegion] = React.useState<"PAL_ES">("PAL_ES")
 
   const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (file) {
-      if (!file.type.startsWith('image/')) {
-        alert('Por favor selecciona un archivo de imagen')
+      if (!file.type.startsWith("image/")) {
+        alert("Por favor selecciona un archivo de imagen")
         return
       }
       if (file.size > 10 * 1024 * 1024) {
-        alert('La imagen no debe superar 10MB')
+        alert("La imagen no debe superar 10MB")
         return
       }
       setImage(file)
@@ -174,7 +165,7 @@ export default function ScanPage() {
         setSelectedResult(results[0])
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error escaneando')
+      setError(err instanceof Error ? err.message : "Error escaneando")
     } finally {
       setLoading(false)
     }
@@ -189,21 +180,21 @@ export default function ScanPage() {
     if (!selectedResult) return
     setLoading(true)
     try {
-      const res = await fetch('/api/retro/valuation', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+      const res = await fetch("/api/retro/valuation", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          consoleVariantId: selectedResult.type === 'CONSOLE' ? selectedResult.matchedId : undefined,
-          gameVariantId: selectedResult.type === 'GAME' ? selectedResult.matchedId : undefined,
-          condition: condition as any,
-          region: region as any,
+          consoleVariantId: selectedResult.type === "CONSOLE" ? selectedResult.matchedId : undefined,
+          gameVariantId: selectedResult.type === "GAME" ? selectedResult.matchedId : undefined,
+          condition: condition,
+          region: region,
         }),
       })
-      if (!res.ok) throw new Error('Error calculando valoración')
+      if (!res.ok) throw new Error("Error calculando valoración")
       const data = await res.json()
       setValuation(data)
     } catch (err) {
-      alert('Error: ' + (err instanceof Error ? err.message : 'Error desconocido'))
+      alert("Error: " + (err instanceof Error ? err.message : "Error desconocido"))
     } finally {
       setLoading(false)
     }
@@ -216,8 +207,8 @@ export default function ScanPage() {
     setSelectedResult(null)
     setValuation(null)
     setError(null)
-    setCondition('GOOD')
-    setRegion('PAL_ES')
+    setCondition("GOOD")
+    setRegion("PAL_ES")
   }
 
   if (loading && !results.length) {
@@ -299,8 +290,8 @@ export default function ScanPage() {
             {image && !loading && (
               <div className="mt-4 flex justify-center">
                 <Button onClick={handleScan} disabled={loading}>
-                  <Loader2 className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-                  {loading ? 'Analizando...' : 'Escanear imagen'}
+                  <Loader2 className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+                  {loading ? "Analizando..." : "Escanear imagen"}
                 </Button>
               </div>
             )}
@@ -321,10 +312,10 @@ export default function ScanPage() {
                 <Card
                   key={i}
                   className={cn(
-                    'cursor-pointer transition-all',
+                    "cursor-pointer transition-all",
                     selectedResult === result
-                      ? 'border-primary ring-2 ring-primary'
-                      : 'hover:border-primary/50'
+                      ? "border-primary ring-2 ring-primary"
+                      : "hover:border-primary/50"
                   )}
                   onClick={() => handleSelectResult(result)}
                 >
@@ -332,12 +323,10 @@ export default function ScanPage() {
                     <div className="flex items-start justify-between gap-4">
                       <div className="flex-1">
                         <div className="flex items-center gap-2 mb-2">
-                          <Badge variant={result.confidence > 0.7 ? 'success' : result.confidence > 0.4 ? 'warning' : 'outline'}>
+                          <Badge variant={result.confidence > 0.7 ? "success" : result.confidence > 0.4 ? "warning" : "outline"}>
                             {Math.round(result.confidence * 100)}%
                           </Badge>
                           <Badge variant="outline">{result.type}</Badge>
-                          {result.type === 'CONSOLE' && <Package className="h-4 w-4" />}
-                          {result.type === 'GAME' && <Package className="h-4 w-4" />}
                         </div>
                         <div className="space-y-1 text-sm">
                           {result.evidence.textMatches.map((match, idx) => (
@@ -395,23 +384,23 @@ export default function ScanPage() {
               </div>
             </div>
             <Button onClick={handleValuate} disabled={loading || !selectedResult}>
-              <Loader2 className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
-              {loading ? 'Calculando...' : 'Calcular valoración'}
+              <Loader2 className={`h-4 w-4 mr-2 ${loading ? "animate-spin" : ""}`} />
+              {loading ? "Calculando..." : "Calcular valoración"}
             </Button>
 
             {valuation && (
               <div className="grid gap-4 md:grid-cols-3 p-4 bg-muted/50 rounded-lg">
                 <div className="text-center">
                   <p className="text-sm text-muted-foreground">Precio máx. compra</p>
-                  <p className="text-2xl font-bold text-destructive">{valuation.maxBuyPrice ? formatCurrency(valuation.maxBuyPrice / 100) : '—'}</p>
+                  <p className="text-2xl font-bold text-destructive">{valuation.maxBuyPrice ? formatCurrency(valuation.maxBuyPrice / 100) : "—"}</p>
                 </div>
                 <div className="text-center">
                   <p className="text-sm text-muted-foreground">Precio compra recomendado</p>
-                  <p className="text-2xl font-bold text-green-600">{valuation.recommendedBuy ? formatCurrency(valuation.recommendedBuy / 100) : '—'}</p>
+                  <p className="text-2xl font-bold text-green-600">{valuation.recommendedBuy ? formatCurrency(valuation.recommendedBuy / 100) : "—"}</p>
                 </div>
                 <div className="text-center">
                   <p className="text-sm text-muted-foreground">Precio venta estimado</p>
-                  <p className="text-2xl font-bold text-primary">{valuation.estimatedSellPrice ? formatCurrency(valuation.estimatedSellPrice / 100) : '—'}</p>
+                  <p className="text-2xl font-bold text-primary">{valuation.estimatedSellPrice ? formatCurrency(valuation.estimatedSellPrice / 100) : "—"}</p>
                 </div>
                 <div className="md:col-span-3 grid gap-4 md:grid-cols-4">
                   <div><p className="text-sm text-muted-foreground">ROI</p><p className="text-xl font-bold">{valuation.roi?.toFixed(1)}%</p></div>
@@ -423,37 +412,32 @@ export default function ScanPage() {
                   <div className="p-4 bg-warning/10 rounded-lg">
                     <h4 className="font-medium text-warning mb-2">⚠ Advertencias</h4>
                     <ul className="list-disc list-inside text-sm text-muted-foreground space-y-1">
-                      {valuation.warnings.map((w, i) => <li key={i}>{w}</li>)}
+                      {valuation.warnings.map((w: string, i: number) => <li key={i}>{w}</li>)}
                     </ul>
                   </div>
                 )}
-                {selectedResult && !valuation && (
-                  <p className="text-center text-muted-foreground py-4">Selecciona condición y región, luego pulsa "Calcular valoración"</p>
-                )}
-              </CardContent>
-            </Card>
-          )}
+              </div>
+            )}
+            {selectedResult && !valuation && (
+              <p className="text-center text-muted-foreground py-4">Selecciona condición y región, luego pulsa "Calcular valoración"</p>
+            )}
+          </CardContent>
+        </Card>
+      )}
 
-          {/* Image Preview */}
-          {image && preview && (
-            <Card>
-              <CardHeader>
-                <CardTitle>Vista previa</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="text-center">
-                  <img src={preview} alt="Preview" className="max-h-96 mx-auto rounded-lg shadow-lg" />
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      </div>
-    )
+      {/* Image Preview */}
+      {image && preview && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Vista previa</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-center">
+              <img src={preview} alt="Preview" className="max-h-96 mx-auto rounded-lg shadow-lg" />
+            </div>
+          </CardContent>
+        </Card>
+      )}
+    </div>
   )
-}
-
-function formatPrice(cents: number | null): string {
-  if (!cents) return '—'
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(cents / 100)
 }

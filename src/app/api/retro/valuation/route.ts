@@ -60,9 +60,9 @@ export async function POST(request: NextRequest) {
       confidenceThreshold: validated.configOverrides?.confidenceThreshold ?? userConfig?.confidenceThreshold ?? 'MEDIUM',
       excludeOutliers: validated.configOverrides?.excludeOutliers ?? userConfig?.excludeOutliers ?? true,
       outlierStdDev: validated.configOverrides?.outlierStdDev ?? userConfig?.outlierStdDev ?? 2.0,
-      preferredSources: validated.configOverrides?.preferredSources ?? userConfig?.preferredSources ?? ['vinted-sold', 'ebay-sold', 'cex-buyback', 'wallapop-sold'],
-      ignoredSources: validated.configOverrides?.ignoredSources ?? userConfig?.ignoredSources ?? [],
-      platformOverrides: userConfig?.platformOverrides as Record<string, any> || {},
+      preferredSources: validated.configOverrides?.preferredSources ?? (userConfig?.preferredSources as string[]) ?? ['vinted-sold', 'ebay-sold', 'cex-buyback', 'wallapop-sold'],
+      ignoredSources: validated.configOverrides?.ignoredSources ?? (userConfig?.ignoredSources as string[]) ?? [],
+      platformOverrides: (userConfig?.platformOverrides as Record<string, any>) || {},
     }
 
     // Build input

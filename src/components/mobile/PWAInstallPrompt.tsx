@@ -18,10 +18,11 @@ export function PWAInstallPrompt() {
   const [isIOS, setIsIOS] = React.useState(false)
   const [isInstalled, setIsInstalled] = React.useState(false)
   const [dismissedTime, setDismissedTime] = React.useState<number | null>(null)
-  const [now, setNow] = React.useState<number>(Date.now())
+  const [now, setNow] = React.useState<number>(0)
 
-  // Update time every minute for dismissal check
+  // Initialize time on mount and update every minute
   React.useEffect(() => {
+    setNow(Date.now())
     const interval = setInterval(() => setNow(Date.now()), 60000)
     return () => clearInterval(interval)
   }, [])
@@ -31,13 +32,16 @@ export function PWAInstallPrompt() {
   const isInstalledRef = React.useRef(false)
   const mountedRef = React.useRef(false)
 
-  if (!mountedRef.current) {
-    mountedRef.current = true
-    isIOSRef.current = /iPad|iPhone|iPod/.test(navigator.userAgent)
-    isInstalledRef.current = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as Navigator & { standalone?: boolean }).standalone === true
-    setIsIOS(isIOSRef.current)
-    setIsInstalled(isInstalledRef.current)
-  }
+  // Initialize client-only state in useEffect to avoid SSR issues
+  React.useEffect(() => {
+    if (!mountedRef.current) {
+      mountedRef.current = true
+      isIOSRef.current = /iPad|iPhone|iPod/.test(navigator.userAgent)
+      isInstalledRef.current = window.matchMedia('(display-mode: standalone)').matches || (window.navigator as Navigator & { standalone?: boolean }).standalone === true
+      setIsIOS(isIOSRef.current)
+      setIsInstalled(isInstalledRef.current)
+    }
+  }, [])
 
   const isIOSVal = isIOSRef.current
   const isInstalledVal = isInstalledRef.current

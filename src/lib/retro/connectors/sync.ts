@@ -87,7 +87,6 @@ export class PriceSyncService {
           currency: entry.currency,
           condition: entry.condition,
           region: entry.region,
-          subRegion: entry.subRegion,
           sourceUrl: entry.sourceUrl,
           saleDate: entry.saleDate,
           isSold: entry.isSold,
@@ -113,9 +112,7 @@ export class PriceSyncService {
         priceType: entry.priceType,
         condition: entry.condition,
         region: entry.region,
-        subRegion: entry.subRegion,
         sourceUrl: entry.sourceUrl,
-        sourceReference: entry.sourceReference,
         saleDate: entry.saleDate,
         isSold: entry.isSold ?? false,
         saleFormat: entry.saleFormat,
@@ -129,7 +126,8 @@ export class PriceSyncService {
         importBatchId: entry.importBatchId,
         consoleVariantId: entry.consoleVariantId,
         gameVariantId: entry.gameVariantId,
-        accessoryKey: entry.accessoryKey,
+        accessoryType: entry.accessoryType,
+        accessoryPlatform: entry.accessoryPlatform,
       },
     })
     return 'created'
@@ -168,10 +166,10 @@ export class PriceSyncService {
       select: {
         consoleVariantId: true,
         gameVariantId: true,
-        accessoryKey: true,
+        accessoryType: true,
+        accessoryPlatform: true,
         condition: true,
         region: true,
-        subRegion: true,
         price: true,
         priceType: true,
         isSold: true,
@@ -181,7 +179,7 @@ export class PriceSyncService {
 
     const groups = new Map<string, typeof entries>()
     for (const entry of entries) {
-      const key = `${entry.consoleVariantId || ''}-${entry.gameVariantId || ''}-${entry.accessoryKey || ''}-${entry.condition}-${entry.region}-${entry.subRegion || ''}`
+      const key = `${entry.consoleVariantId || ''}-${entry.gameVariantId || ''}-${entry.accessoryType || ''}-${entry.accessoryPlatform || ''}-${entry.condition}-${entry.region}`
       if (!groups.has(key)) groups.set(key, [])
       groups.get(key)!.push(entry)
     }
@@ -247,25 +245,32 @@ export class PriceSyncService {
     const where: any = { condition: first.condition, region: first.region }
     if (first.consoleVariantId) where.consoleVariantId = first.consoleVariantId
     if (first.gameVariantId) where.gameVariantId = first.gameVariantId
-    if (first.accessoryKey) where.accessoryKey = first.accessoryKey
-    if (first.subRegion) where.subRegion = first.subRegion
+    if (first.accessoryType && first.accessoryPlatform) {
+      where.accessoryType = first.accessoryType
+      where.accessoryPlatform = first.accessoryPlatform
+    }
+
+    // Use the appropriate unique field for upsert
+    let uniqueWhere: any
+    if (first.consoleVariantId) {
+      uniqueWhere = { consoleVariantId: first.consoleVariantId }
+    } else if (first.gameVariantId) {
+      uniqueWhere = { gameVariantId: first.gameVariantId }
+    } else if (first.accessoryType && first.accessoryPlatform) {
+      uniqueWhere = { accessoryKey: `${first.accessoryType}:${first.accessoryPlatform}:${first.condition}:${first.region}` }
+    } else {
+      return // Can't determine unique key
+    }
 
     await prisma.priceAggregate.upsert({
-      where: {
-        consoleVariantId_condition_region_subRegion: {
-          consoleVariantId: first.consoleVariantId || '',
-          condition: first.condition,
-          region: first.region,
-          subRegion: first.subRegion || '',
-        },
-      },
+      where: uniqueWhere,
       create: {
         consoleVariantId: first.consoleVariantId,
         gameVariantId: first.gameVariantId,
-        accessoryKey: first.accessoryKey,
+        accessoryKey: first.accessoryType && first.accessoryPlatform ? `${first.accessoryType}:${first.accessoryPlatform}:${first.condition}:${first.region}` : undefined,
         condition: first.condition,
         region: first.region,
-        subRegion: first.subRegion,
+        subRegion: undefined,
         ...soldStats,
         ...listedStats,
         ...buybackStats,

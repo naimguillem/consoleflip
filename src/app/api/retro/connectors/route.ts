@@ -41,16 +41,21 @@ export async function POST(request: NextRequest) {
     const validated = registerSchema.parse(body)
 
     if (validated.type === 'ebay') {
-      // Importar dinámicamente para evitar dependencias circulares
       const { EbayConnector } = await import('@/lib/retro/connectors/ebay')
       const { connectorRegistry } = await import('@/lib/retro/connectors/registry')
 
       const { appId, certId, useSandbox } = validated.credentials
-      const connector = new (await import('@/lib/retro/connectors/ebay')).EbayConnector(
-        appId,
-        certId,
-        validated.credentials.useSandbox ?? false
-      )
+      const connector = new EbayConnector({
+        slug: 'ebay-sold',
+        name: 'eBay Sold Listings',
+        type: 'MARKETPLACE_SOLD',
+        config: { appId, certId, useSandbox: useSandbox ?? false },
+        enabled: true,
+        requiresAuth: true,
+        license: 'ebay-api',
+        isActive: true,
+        rateLimit: { requests: 5000, windowMs: 24 * 60 * 60 * 1000 },
+      })
 
       // Test connection
       const connected = await connector.testConnection()
@@ -59,8 +64,7 @@ export async function POST(request: NextRequest) {
       }
 
       // Registrar
-      const { connectorRegistry: registry } = await import('@/lib/retro/connectors/registry')
-      registry.register(connector)
+      connectorRegistry.register(connector)
 
       return NextResponse.json({ 
         success: true, 
@@ -76,7 +80,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Error registering connector:', error)
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Datos inválidos', details: error.errors }, { status: 400 })
+      return NextResponse.json({ error: 'Datos inválidos', details: error.issues }, { status: 400 })
     }
     return NextResponse.json({ error: 'Error al registrar conector' }, { status: 500 })
   }

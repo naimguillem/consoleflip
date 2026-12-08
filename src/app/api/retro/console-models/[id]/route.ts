@@ -2,8 +2,16 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 
+const platformFamilyEnum = [
+  'NDS', 'NDS_LITE', 'NDSI', 'NDSI_XL', 'N3DS', 'N3DS_XL', 'N2DS',
+  'NEW_N3DS', 'NEW_N3DS_XL', 'NEW_N2DS_XL', 'GB_DMG', 'GB_POCKET',
+  'GB_COLOR', 'GBA', 'GBA_SP_AGS001', 'GBA_SP_AGS101', 'GB_MICRO',
+  'PSP_1000', 'PSP_2000', 'PSP_3000', 'PSP_GO', 'VITA_1000', 'VITA_2000',
+  'NES', 'SNES', 'N64', 'GAMECUBE'
+] as const
+
 const consoleModelUpdateSchema = z.object({
-  family: z.string().optional(),
+  family: z.enum(platformFamilyEnum).optional(),
   commercialName: z.string().min(1).optional(),
   modelCode: z.string().optional(),
   manufacturer: z.string().optional(),
@@ -47,7 +55,7 @@ export async function GET(
             _count: { select: { priceEntries: true, priceAggregates: true } },
           },
         },
-        _count: { select: { variants: true, priceEntries: true, priceAggregates: true } },
+        _count: { select: { variants: true } },
       },
     })
 
@@ -100,7 +108,7 @@ export async function PUT(
   } catch (error) {
     console.error('Error updating console model:', error)
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Datos inválidos', details: error.errors }, { status: 400 })
+      return NextResponse.json({ error: 'Datos inválidos', details: error.issues }, { status: 400 })
     }
     return NextResponse.json({ error: 'Error al actualizar modelo' }, { status: 500 })
   }
@@ -114,19 +122,19 @@ export async function DELETE(
   try {
     const { id } = await params
 
-    // Check if has variants or price entries
+    // Check if has variants
     const counts = await prisma.consoleModel.findUnique({
       where: { id },
-      select: { _count: { select: { variants: true, priceEntries: true } } },
+      select: { _count: { select: { variants: true } } },
     })
 
     if (!counts) {
       return NextResponse.json({ error: 'Modelo no encontrado' }, { status: 404 })
     }
 
-    if (counts._count.variants > 0 || counts._count.priceEntries > 0) {
+    if (counts._count.variants > 0) {
       return NextResponse.json(
-        { error: 'No se puede eliminar: tiene variantes o precios asociados' },
+        { error: 'No se puede eliminar: tiene variantes asociadas' },
         { status: 400 }
       )
     }

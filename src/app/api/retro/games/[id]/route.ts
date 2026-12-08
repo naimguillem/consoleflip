@@ -42,7 +42,7 @@ export async function GET(
             _count: { select: { priceEntries: true, priceAggregates: true } },
           },
         },
-        _count: { select: { variants: true, priceEntries: true, priceAggregates: true } },
+        _count: { select: { variants: true } },
       },
     })
 
@@ -87,7 +87,7 @@ export async function PUT(
   } catch (error) {
     console.error('Error updating game:', error)
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Datos inválidos', details: error.errors }, { status: 400 })
+      return NextResponse.json({ error: 'Datos inválidos', details: error.issues }, { status: 400 })
     }
     return NextResponse.json({ error: 'Error al actualizar juego' }, { status: 500 })
   }
@@ -103,16 +103,16 @@ export async function DELETE(
 
     const counts = await prisma.game.findUnique({
       where: { id },
-      select: { _count: { select: { variants: true, priceEntries: true } } },
+      select: { _count: { select: { variants: true } } },
     })
 
     if (!counts) {
       return NextResponse.json({ error: 'Juego no encontrado' }, { status: 404 })
     }
 
-    if (counts._count.variants > 0 || counts._count.priceEntries > 0) {
+    if (counts._count.variants > 0) {
       return NextResponse.json(
-        { error: 'No se puede eliminar: tiene variantes o precios asociados' },
+        { error: 'No se puede eliminar: tiene variantes asociadas' },
         { status: 400 }
       )
     }

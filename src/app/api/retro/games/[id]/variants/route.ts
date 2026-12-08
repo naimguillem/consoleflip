@@ -37,7 +37,7 @@ export async function GET(
       orderBy: [{ condition: 'asc' }, { region: 'asc' }],
       include: {
         _count: { select: { priceEntries: true, priceAggregates: true } },
-        priceAggregate: true,
+        priceAggregates: true,
       },
     })
 
@@ -92,7 +92,7 @@ export async function POST(
   } catch (error) {
     console.error('Error creating game variant:', error)
     if (error instanceof z.ZodError) {
-      return NextResponse.json({ error: 'Datos inválidos', details: error.errors }, { status: 400 })
+      return NextResponse.json({ error: 'Datos inválidos', details: error.issues }, { status: 400 })
     }
     return NextResponse.json({ error: 'Error al crear variante' }, { status: 500 })
   }

@@ -3,8 +3,8 @@ import withPWA from "next-pwa";
 
 const nextConfig: NextConfig = {
   /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // cacheComponents: true, // Disabled due to conflicts with dynamic routes
+  // partialPrefetching: true, // Disabled due to conflicts with dynamic routes
   turbopack: {
     rules: {
       "*.css": {

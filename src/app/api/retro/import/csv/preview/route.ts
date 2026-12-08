@@ -74,11 +74,11 @@ async function matchConsoleVariant(row: any, template: any): Promise<{ variantId
   if (row.codigoModelo || row.modelCode) {
     const code = (row.codigoModelo || row.modelCode).trim()
     const model = await prisma.consoleModel.findFirst({
-      where: { modelCode: { equals: code, mode: 'insensitive' } },
+      where: { modelCode: { equals: code, mode: 'insensitive' } as any },
       include: { variants: true },
     })
     if (model) {
-      const variant = model.variants.find(v =>
+      const variant = (model as any).variants?.find((v: any) =>
         (!row.color || !v.color || v.color.toLowerCase() === row.color.toLowerCase()) &&
         v.condition === (normalizeCondition(row.estado || row.condition) || RetroCondition.GOOD) &&
         v.region === (normalizeRegion(row.region) || Region.PAL_ES)
@@ -91,11 +91,11 @@ async function matchConsoleVariant(row: any, template: any): Promise<{ variantId
   if (row.nombreComercial || row.commercialName) {
     const name = (row.nombreComercial || row.commercialName).trim().toLowerCase()
     const models = await prisma.consoleModel.findMany({
-      where: { commercialName: { contains: name, mode: 'insensitive' } },
+      where: { commercialName: { contains: name, mode: 'insensitive' } as any },
       include: { variants: true },
     })
     for (const model of models) {
-      const variant = model.variants.find(v =>
+      const variant = (model as any).variants?.find((v: any) =>
         (!row.color || !v.color || v.color.toLowerCase() === row.color.toLowerCase()) &&
         v.condition === (normalizeCondition(row.estado || row.condition) || RetroCondition.GOOD) &&
         v.region === (normalizeRegion(row.region) || Region.PAL_ES)
@@ -115,14 +115,14 @@ async function matchGameVariant(row: any, template: any): Promise<{ variantId: s
     const game = await prisma.game.findFirst({
       where: {
         OR: [
-          { productCode: { equals: code, mode: 'insensitive' } },
-          { barcode: { equals: code, mode: 'insensitive' } },
+          { productCode: { equals: code, mode: 'insensitive' } as any },
+          { barcode: { equals: code, mode: 'insensitive' } as any },
         ],
       },
       include: { variants: true },
     })
     if (game) {
-      const variant = game.variants.find(v =>
+      const variant = (game as any).variants?.find((v: any) =>
         v.condition === (normalizeCondition(row.estado || row.condition) || RetroCondition.CIB) &&
         v.region === (normalizeRegion(row.region) || Region.PAL_ES)
       )
@@ -134,11 +134,11 @@ async function matchGameVariant(row: any, template: any): Promise<{ variantId: s
   if (row.titulo || row.title) {
     const title = (row.titulo || row.title).trim().toLowerCase()
     const games = await prisma.game.findMany({
-      where: { normalizedTitle: { contains: title } },
+      where: { normalizedTitle: { contains: title } as any },
       include: { variants: true },
     })
     for (const game of games) {
-      const variant = game.variants.find(v =>
+      const variant = (game as any).variants?.find((v: any) =>
         v.condition === (normalizeCondition(row.estado || row.condition) || RetroCondition.CIB) &&
         v.region === (normalizeRegion(row.region) || Region.PAL_ES)
       )
@@ -187,7 +187,8 @@ export async function POST(request: NextRequest) {
       let errorMessage: string | null = null
 
       // Validate required columns
-      const missingRequired = template.requiredColumns.filter((col: string) => !row[col] || row[col].trim() === '')
+      const requiredColumns = (template.requiredColumns as string[]) || []
+      const missingRequired = requiredColumns.filter((col: string) => !row[col] || row[col].trim() === '')
       if (missingRequired.length > 0) {
         status = 'INVALID_DATA'
         errorMessage = `Columnas requeridas faltantes: ${missingRequired.join(', ')}`

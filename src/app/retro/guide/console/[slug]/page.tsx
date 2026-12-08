@@ -280,19 +280,19 @@ export default function ConsoleDetailPage() {
         </Card>
         <Card>
           <CardContent className="pt-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm text-muted-foreground">Última actualización</p>
-                <p className="text-2xl font-bold">{c.variants[0]?.priceAggregate?.lastUpdated ? new Date(c.variants[0].priceAggregate.lastUpdated).toLocaleDateString('es-ES') : '—'}</p>
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm text-muted-foreground">Última actualización</p>
+                  <p className="text-2xl font-bold">{c.variants[0]?.priceAggregate?.lastUpdated ? new Date(c.variants[0].priceAggregate.lastUpdated).toLocaleDateString('es-ES') : '—'}</p>
+                </div>
+                <TrendingUp className="h-8 w-8 text-orange-600" />
               </div>
-              <TrendingUp className="h-8 w-8 text-orange-600" />
-            </div>
           </CardContent>
         </Card>
       </div>
 
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <Tabs value={activeTab} onValueChange={(v: string) => setActiveTab(v as 'variants' | 'specs' | 'history')} className="space-y-4">
         <TabsList>
           <TabsTrigger value="variants">
             <Package className="h-4 w-4 mr-2" />
@@ -344,10 +344,10 @@ export default function ConsoleDetailPage() {
                             <TableCell>{variant.color || '—'}</TableCell>
                             <TableCell>{variant.edition || 'Standard'}</TableCell>
                             <TableCell><Badge variant="outline" className="text-xs">{getConditionLabel(variant.condition)}</Badge></TableCell>
-                            <TableCell><Badge variant="outline" className="text-xs">{getRegionLabel(variant.region)}</TableCell>
+                            <TableCell><Badge variant="outline" className="text-xs">{getRegionLabel(variant.region)}</Badge></TableCell>
                             <TableCell className="text-right">{agg?.soldCount || 0}</TableCell>
-                            <TableCell className="text-right font-mono">{agg?.recommendedSellPrice ? formatPrice(agg.recommendedSellPrice) : '—'}</TableCell>
-                            <TableCell className="text-right font-mono">{agg?.recommendedBuyPrice ? formatPrice(agg.recommendedBuyPrice) : '—'}</TableCell>
+                            <TableCell className="text-right font-mono">{agg?.recommendedSellPrice ? formatCurrency(agg.recommendedSellPrice) : '—'}</TableCell>
+                            <TableCell className="text-right font-mono">{agg?.recommendedBuyPrice ? formatCurrency(agg.recommendedBuyPrice) : '—'}</TableCell>
                             <TableCell>{agg?.confidence && getConfidenceBadge(agg.confidence)}</TableCell>
                             <TableCell className="text-right">
                               <Button variant="ghost" size="icon" asChild>
@@ -375,27 +375,27 @@ export default function ConsoleDetailPage() {
               c.hasBacklight !== null && `Backlight: ${c.hasBacklight ? 'Sí' : 'No'}`,
               c.hasFrontlight !== null && `Frontlight: ${c.hasFrontlight ? 'Sí' : 'No'}`,
               c.resolution && `Resolución: ${c.resolution}`,
-            ].filter(Boolean)} />
+            ].filter((x): x is string => !!x)} />
             <SpecCard title="Hardware" items={[
               c.cpu && `CPU: ${c.cpu}`,
               c.ram && `RAM: ${c.ram}`,
               c.storage && `Almacenamiento: ${c.storage}`,
               c.batteryLife && `Batería: ${c.batteryLife}`,
-            ].filter(Boolean)} />
+            ].filter((x): x is string => !!x)} />
             <SpecCard title="Físico" items={[
               c.weight && `Peso: ${c.weight}`,
               c.dimensions && `Dimensiones: ${c.dimensions}`,
               c.colors.length > 0 && `Colores: ${c.colors.join(', ')}`,
-            ].filter(Boolean)} />
+            ].filter((x): x is string => !!x)} />
             <SpecCard title="Lanzamiento" items={[
               c.releaseDate && `Fecha: ${new Date(c.releaseDate).toLocaleDateString('es-ES')}`,
               c.releaseRegion.length > 0 && `Regiones: ${c.releaseRegion.map(getRegionLabel).join(', ')}`,
               c.discontinuedDate && `Descatalogado: ${new Date(c.discontinuedDate).toLocaleDateString('es-ES')}`,
-            ].filter(Boolean)} />
+            ].filter((x): x is string => !!x)} />
             <SpecCard title="Compatibilidad" items={[
               c.playsGamesOf.length > 0 && `Juega: ${c.playsGamesOf.join(', ')}`,
               c.requiresAccessory.length > 0 && `Requiere: ${c.requiresAccessory.join(', ')}`,
-            ].filter(Boolean)} />
+            ].filter((x): x is string => !!x)} />
             {c.notes && <SpecCard title="Notas" items={[c.notes]} />}
             {c.distinguishingFeatures.length > 0 && <SpecCard title="Características distintivas" items={c.distinguishingFeatures} />}
           </div>

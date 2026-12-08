@@ -60,7 +60,7 @@ export async function GET(request: NextRequest) {
           variants: {
             select: { id: true, condition: true, region: true, _count: { select: { priceEntries: true } } },
           },
-          _count: { select: { variants: true, priceEntries: true } },
+          _count: { select: { variants: true } },
         },
       }),
       prisma.game.count({ where }),

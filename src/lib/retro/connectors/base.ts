@@ -196,9 +196,6 @@ export abstract class BaseConnector implements PriceConnector {
     verified?: boolean
     notes?: string
     importBatchId?: string
-    consoleVariantId?: string
-    gameVariantId?: string
-    accessoryKey?: string
   }): {
     consoleVariantId?: string
     gameVariantId?: string
@@ -223,9 +220,6 @@ export abstract class BaseConnector implements PriceConnector {
     verified: boolean
     notes?: string
     importBatchId?: string
-    consoleVariantId?: string
-    gameVariantId?: string
-    accessoryKey?: string
   } {
     return {
       consoleVariantId: partial.consoleVariantId,

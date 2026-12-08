@@ -321,7 +321,7 @@ export async function recalculateAllAggregates(): Promise<void> {
 
   // Get all unique combinations from PriceEntry
   const combinations = await prisma.priceEntry.groupBy({
-    by: ['consoleVariantId', 'gameVariantId', 'accessoryKey', 'condition', 'region', 'subRegion'],
+    by: ['consoleVariantId', 'gameVariantId', 'accessoryType', 'accessoryPlatform', 'condition', 'region'],
     _count: { id: true },
   })
 
@@ -331,10 +331,10 @@ export async function recalculateAllAggregates(): Promise<void> {
     const where: any = {
       consoleVariantId: combo.consoleVariantId || undefined,
       gameVariantId: combo.gameVariantId || undefined,
-      accessoryKey: combo.accessoryKey || undefined,
+      accessoryType: combo.accessoryType || undefined,
+      accessoryPlatform: combo.accessoryPlatform || undefined,
       condition: combo.condition,
       region: combo.region,
-      subRegion: combo.subRegion || undefined,
     }
 
     // Remove undefined keys
@@ -343,7 +343,7 @@ export async function recalculateAllAggregates(): Promise<void> {
     const entries = await prisma.priceEntry.findMany({ where })
 
     const soldEntries = entries.filter(e => e.isSold && (e.priceType === 'SOLD_PRICE' || e.priceType === 'OFFER_ACCEPTED'))
-    const listedEntries = entries.filter(e => !e.isSold)
+    const listedEntries = entries.filter(e => !e.isSold && e.priceType === 'LISTED_PRICE')
     const buybackEntries = entries.filter(e => e.priceType === 'BUYBACK_PRICE' || e.priceType === 'TRADE_IN_PRICE')
 
     const soldPrices = soldEntries.map(e => e.price).sort((a, b) => a - b)
@@ -368,8 +368,8 @@ export async function recalculateAllAggregates(): Promise<void> {
     }
 
     const soldStats = calcStats(soldEntries.map(e => e.price))
-    const listedStats = calcStats(listedEntries.map(e => e.price))
-    const buybackStats = calcStats(buybackEntries.map(e => e.price))
+    const listedStats = calcStats(listedPrices)
+    const buybackStats = calcStats(buybackPrices)
 
     const lastSale = soldEntries.length > 0
       ? new Date(Math.max(...soldEntries.map(e => e.saleDate?.getTime() || 0)))
@@ -386,28 +386,27 @@ export async function recalculateAllAggregates(): Promise<void> {
     else if (soldStats.count >= 3) confidence = 'LOW'
     else confidence = 'VERY_LOW'
 
-    const whereClause: any = { condition: where.condition, region: where.region }
-    if (where.consoleVariantId) whereClause.consoleVariantId = where.consoleVariantId
-    if (where.gameVariantId) whereClause.gameVariantId = where.gameVariantId
-    if (where.accessoryKey) whereClause.accessoryKey = where.accessoryKey
-    if (where.subRegion) whereClause.subRegion = where.subRegion
+    // Build unique where clause for PriceAggregate upsert
+    let uniqueWhere: any
+    if (where.consoleVariantId) {
+      uniqueWhere = { consoleVariantId: where.consoleVariantId }
+    } else if (where.gameVariantId) {
+      uniqueWhere = { gameVariantId: where.gameVariantId }
+    } else if (where.accessoryType && where.accessoryPlatform) {
+      uniqueWhere = { accessoryKey: `${where.accessoryType}:${where.accessoryPlatform}:${where.condition}:${where.region}` }
+    } else {
+      continue // Can't determine unique key
+    }
 
     await prisma.priceAggregate.upsert({
-      where: {
-        consoleVariantId_condition_region_subRegion: {
-          consoleVariantId: where.consoleVariantId || '',
-          condition: where.condition,
-          region: where.region,
-          subRegion: where.subRegion || '',
-        },
-      },
+      where: uniqueWhere,
       create: {
         consoleVariantId: where.consoleVariantId,
         gameVariantId: where.gameVariantId,
-        accessoryKey: where.accessoryKey,
+        accessoryKey: where.accessoryType && where.accessoryPlatform ? `${where.accessoryType}:${where.accessoryPlatform}:${where.condition}:${where.region}` : undefined,
         condition: where.condition,
         region: where.region,
-        subRegion: where.subRegion,
+        subRegion: undefined,
         soldCount: soldStats.count,
         soldMin: soldStats.min,
         soldMax: soldStats.max,

@@ -51,7 +51,7 @@ function normalizeProductCode(text: string): string | null {
  */
 async function fuzzyMatchConsole(modelCode: string): Promise<{ id: string; confidence: number } | null> {
   const model = await prisma.consoleModel.findFirst({
-    where: { modelCode: { equals: modelCode, mode: 'insensitive' } },
+    where: { modelCode: { equals: modelCode, mode: 'insensitive' } as any },
     select: { id: true },
   });
   return model ? { id: model.id, confidence: 0.95 } : null;
@@ -64,8 +64,8 @@ async function fuzzyMatchGame(productCode: string): Promise<{ id: string; confid
   const game = await prisma.game.findFirst({
     where: {
       OR: [
-        { productCode: { equals: productCode, mode: 'insensitive' } },
-        { barcode: { equals: productCode, mode: 'insensitive' } },
+        { productCode: { equals: productCode, mode: 'insensitive' } as any },
+        { barcode: { equals: productCode, mode: 'insensitive' } as any },
       ],
     },
     select: { id: true },

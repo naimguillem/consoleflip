@@ -461,7 +461,7 @@ function ConsoleCard({ console }: { console: ConsoleModel }) {
             <div className="flex items-center gap-2 text-right">
               {price && (
                 <>
-                  <span className="text-lg font-bold text-primary">{formatPrice(price)}</span>
+                  <span className="text-lg font-bold text-primary">{formatCurrency(price)}</span>
                   <span className="text-xs text-muted-foreground">/ ud</span>
                 </>
               )}
@@ -510,8 +510,8 @@ function GameCard({ game }: { game: Game }) {
 
           <div className="flex flex-wrap gap-1.5 mb-3">
             <Badge variant="outline" className="text-xs px-2 py-0.5">{getRegionLabel(game.region)}</Badge>
-            {game.subRegion && <Badge variant="outline" className="text-xs px-2 py-0.5">{game.subRegion}</Badge>}
-            {game.languages?.map(l => <Badge key={l} variant="outline" className="text-xs px-2 py-0.5">{l}</Badge>)}
+            {(game as any).subRegion && <Badge variant="outline" className="text-xs px-2 py-0.5">{(game as any).subRegion}</Badge>}
+            {(game as any).languages?.map((l: string) => <Badge key={l} variant="outline" className="text-xs px-2 py-0.5">{l}</Badge>)}
           </div>
 
           <div className="flex items-center justify-between pt-3 border-t">
@@ -522,7 +522,7 @@ function GameCard({ game }: { game: Game }) {
             <div className="flex items-center gap-2 text-right">
               {price && (
                 <>
-                  <span className="text-lg font-bold text-primary">{formatPrice(price)}</span>
+                  <span className="text-lg font-bold text-primary">{formatCurrency(price)}</span>
                   <span className="text-xs text-muted-foreground">/ ud</span>
                 </>
               )}

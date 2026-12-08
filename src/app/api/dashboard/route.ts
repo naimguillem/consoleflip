@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { formatCurrency, formatPercent, groupByMonth } from '@/lib/calculations'
+import { unstable_noStore } from 'next/cache'
 
 // GET /api/dashboard - Get dashboard metrics
 export async function GET(request: NextRequest) {
+  unstable_noStore()
+
   try {
     const { searchParams } = new URL(request.url)
     const userId = searchParams.get('userId') || 'demo-user'

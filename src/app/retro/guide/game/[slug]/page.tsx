@@ -154,11 +154,6 @@ function getConfidenceBadge(confidence: string) {
   )
 }
 
-function formatPrice(cents: number | null): string {
-  if (!cents) return '—'
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(cents / 100)
-}
-
 function formatDate(dateStr: string | null): string {
   if (!dateStr) return '—'
   return new Date(dateStr).toLocaleDateString('es-ES')
@@ -262,7 +257,7 @@ export default function GameDetailPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Mejor precio venta</p>
-                <p className="text-2xl font-bold text-primary">{bestSell?.priceAggregate?.recommendedSellPrice ? formatPrice(bestSell.priceAggregate.recommendedSellPrice) : '—'}</p>
+                <p className="text-2xl font-bold text-primary">{bestSell?.priceAggregate?.recommendedSellPrice ? formatCurrency(bestSell.priceAggregate.recommendedSellPrice) : '—'}</p>
               </div>
               <Target className="h-8 w-8 text-primary" />
             </div>
@@ -273,7 +268,7 @@ export default function GameDetailPage() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-muted-foreground">Mejor precio compra</p>
-                <p className="text-2xl font-bold text-green-600">{bestBuy?.priceAggregate?.recommendedBuyPrice ? formatPrice(bestBuy.priceAggregate.recommendedBuyPrice) : '—'}</p>
+                <p className="text-2xl font-bold text-green-600">{bestBuy?.priceAggregate?.recommendedBuyPrice ? formatCurrency(bestBuy.priceAggregate.recommendedBuyPrice) : '—'}</p>
               </div>
               <Package className="h-8 w-8 text-green-600" />
             </div>
@@ -304,7 +299,7 @@ export default function GameDetailPage() {
       </div>
 
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
+      <Tabs value={activeTab} onValueChange={(v: string) => setActiveTab(v as 'info' | 'variants' | 'history')} className="space-y-4">
         <TabsList>
           <TabsTrigger value="variants">
             <Package className="h-4 w-4 mr-2" />
@@ -358,8 +353,8 @@ export default function GameDetailPage() {
                             <TableCell>{variant.subRegion || '—'}</TableCell>
                             <TableCell>{variant.languages.join(', ') || '—'}</TableCell>
                             <TableCell className="text-right">{agg?.soldCount || 0}</TableCell>
-                            <TableCell className="text-right font-mono">{agg?.recommendedSellPrice ? formatPrice(agg.recommendedSellPrice) : '—'}</TableCell>
-                            <TableCell className="text-right font-mono">{agg?.recommendedBuyPrice ? formatPrice(agg.recommendedBuyPrice) : '—'}</TableCell>
+                            <TableCell className="text-right font-mono">{agg?.recommendedSellPrice ? formatCurrency(agg.recommendedSellPrice) : '—'}</TableCell>
+                            <TableCell className="text-right font-mono">{agg?.recommendedBuyPrice ? formatCurrency(agg.recommendedBuyPrice) : '—'}</TableCell>
                             <TableCell>{agg?.confidence && getConfidenceBadge(agg.confidence)}</TableCell>
                             <TableCell className="text-right">
                               <Button variant="ghost" size="icon" asChild>
@@ -390,16 +385,16 @@ export default function GameDetailPage() {
               g.developer && `Desarrollador: ${g.developer}`,
               g.publisher && `Editor: ${g.publisher}`,
               g.players && `Jugadores: ${g.players}`,
-            ].filter(Boolean)} />
+            ].filter((x): x is string => !!x)} />
             <InfoCard title="Región e Idiomas" items={[
               `Región: ${getRegionLabel(g.region)}`,
               g.subRegion && `Sub-región: ${g.subRegion}`,
               g.languages.length > 0 && `Idiomas: ${g.languages.join(', ')}`,
-            ].filter(Boolean)} />
+            ].filter((x): x is string => !!x)} />
             <InfoCard title="Lanzamiento" items={[
               g.releaseDate && `Fecha: ${new Date(g.releaseDate).toLocaleDateString('es-ES')}`,
               g.mediaType && `Formato: ${g.mediaType}`,
-            ].filter(Boolean)} />
+            ].filter((x): x is string => !!x)} />
             {g.description && <InfoCard title="Descripción" items={[g.description]} />}
           </div>
         </TabsContent>
@@ -440,9 +435,4 @@ function InfoCard({ title, items }: { title: string; items: string[] }) {
       </CardContent>
     </Card>
   )
-}
-
-function formatPrice(cents: number | null): string {
-  if (!cents) return '—'
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(cents / 100)
 }

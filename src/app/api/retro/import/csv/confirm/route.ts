@@ -75,7 +75,7 @@ export async function POST(request: NextRequest) {
     // For now, we'll use the preview data (limited to 20 rows)
     // TODO: Store full parsed CSV in importRecord for production
 
-    const rowsToImport = importRecord.previewData
+    const rowsToImport = (importRecord.previewData as any[])
       .filter((r: any) => !rowIds || rowIds.includes(r.rowNumber))
       .filter((r: any) => r.status !== 'INVALID_DATA')
 
@@ -114,7 +114,7 @@ export async function POST(request: NextRequest) {
             let model = await prisma.consoleModel.findFirst({
               where: {
                 family: parsed.family as any,
-                commercialName: { equals: parsed.commercialName, mode: 'insensitive' },
+                commercialName: { equals: parsed.commercialName, mode: 'insensitive' } as any,
               },
             })
             if (!model) {
@@ -125,6 +125,11 @@ export async function POST(request: NextRequest) {
                   modelCode: parsed.modelCode,
                   slug: `${parsed.family}-${parsed.commercialName}`.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
                   manufacturer: 'Nintendo',
+                  colors: [],
+                  distinguishingFeatures: [],
+                  releaseRegion: [],
+                  playsGamesOf: [],
+                  requiresAccessory: [],
                 },
               })
             }
@@ -176,7 +181,7 @@ export async function POST(request: NextRequest) {
         createdRows: created,
         updatedRows: updated,
         errorRows: errors,
-        errors: errorDetails.length > 0 ? errorDetails : null,
+        errors: errorDetails,
         finishedAt: new Date(),
       },
     })

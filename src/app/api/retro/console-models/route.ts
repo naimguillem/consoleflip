@@ -3,8 +3,16 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 
 // Validation schemas
+const platformFamilyEnum = [
+  'NDS', 'NDS_LITE', 'NDSI', 'NDSI_XL', 'N3DS', 'N3DS_XL', 'N2DS',
+  'NEW_N3DS', 'NEW_N3DS_XL', 'NEW_N2DS_XL', 'GB_DMG', 'GB_POCKET',
+  'GB_COLOR', 'GBA', 'GBA_SP_AGS001', 'GBA_SP_AGS101', 'GB_MICRO',
+  'PSP_1000', 'PSP_2000', 'PSP_3000', 'PSP_GO', 'VITA_1000', 'VITA_2000',
+  'NES', 'SNES', 'N64', 'GAMECUBE'
+] as const
+
 const consoleModelCreateSchema = z.object({
-  family: z.string(),
+  family: z.enum(platformFamilyEnum),
   commercialName: z.string().min(1),
   modelCode: z.string().optional(),
   manufacturer: z.string().optional(),
@@ -45,7 +53,7 @@ export async function GET(request: NextRequest) {
     const limit = parseInt(searchParams.get('limit') || '50')
 
     const where: any = {}
-    if (family) where.family = family
+    if (family) where.family = family as typeof platformFamilyEnum[number]
     if (manufacturer) where.manufacturer = manufacturer
     if (search) {
       where.OR = [
@@ -65,7 +73,7 @@ export async function GET(request: NextRequest) {
           variants: {
             select: { id: true, variantName: true, color: true, condition: true, region: true },
           },
-          _count: { select: { variants: true, priceEntries: true } },
+          _count: { select: { variants: true } },
         },
       }),
       prisma.consoleModel.count({ where }),

@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
-import { PriceType, RetroCondition, Region, SourceType, Confidence } from '@prisma/client'
+import { PriceType, RetroCondition, Region, SourceType, Confidence, PlatformFamily, SaleFormat } from '@prisma/client'
 
 // Validation schemas
 const priceEntrySchema = z.object({
   consoleVariantId: z.string().optional(),
   gameVariantId: z.string().optional(),
   accessoryType: z.string().optional(),
-  accessoryPlatform: z.string().optional(),
+  accessoryPlatform: z.nativeEnum(PlatformFamily).optional(),
   price: z.number().int().positive(),
   currency: z.string().default('EUR'),
   priceType: z.nativeEnum(PriceType),
@@ -20,7 +20,7 @@ const priceEntrySchema = z.object({
   sourceReference: z.string().optional(),
   saleDate: z.string().datetime().optional(),
   isSold: z.boolean().default(false),
-  saleFormat: z.string().optional(),
+  saleFormat: z.nativeEnum(SaleFormat).optional(),
   shippingCost: z.number().int().optional(),
   fees: z.number().int().optional(),
   lotSize: z.number().int().default(1),

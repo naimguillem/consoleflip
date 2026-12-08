@@ -75,7 +75,7 @@ export const productSchema = z.object({
   purchasePlatform: z.enum(['VINTED', 'WALLAPOP', 'EBAY', 'FACEBOOK_MARKETPLACE', 'CASH_CONVERTERS', 'GAME', 'CEC', 'OTHER']),
   purchaseUrl: z.string().url('URL inválida').or(z.literal('')).optional(),
   purchaseDate: z.union([z.string(), z.date()]).optional().transform((val) => val ? new Date(val) : undefined),
-  status: z.enum(['IN_INVENTORY', 'LISTED', 'SOLD', 'RETURNED', 'LOST', 'CANCELLED']).default('IN_INVENTORY'),
+  status: z.enum(['IN_INVENTORY', 'LISTED', 'SOLD', 'RETURNED', 'LOST']).default('IN_INVENTORY'),
   salePrice: z.number().min(0).optional().nullable(),
   salePlatform: z.enum(['VINTED', 'WALLAPOP', 'EBAY', 'FACEBOOK_MARKETPLACE', 'CASH_CONVERTERS', 'GAME', 'CEC', 'OTHER']).optional().nullable(),
   saleDate: z.union([z.string(), z.date()]).optional().nullable().transform((val) => val ? new Date(val) : undefined),

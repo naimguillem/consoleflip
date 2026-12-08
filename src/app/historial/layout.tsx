@@ -1,7 +1,9 @@
+import { AppLayout } from '@/components/layout/AppLayout'
+
 export default function HistorialLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  return <>{children}</>
+  return <AppLayout>{children}</AppLayout>
 }

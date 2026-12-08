@@ -71,9 +71,6 @@ export async function POST(request: NextRequest) {
       // daysToSell will be calculated when the product is updated with a saleDate
     }
 
-    // Map CANCELLED to LOST for Prisma enum
-    const status = validated.status === 'CANCELLED' ? 'LOST' : validated.status
-
     const product = await prisma.product.create({
       data: {
         ...validated,
@@ -83,7 +80,7 @@ export async function POST(request: NextRequest) {
         daysToSell,
         photos: validated.photos || [],
         lotId: validated.lotId ?? null,
-        status,
+        status: validated.status,
       },
     })
 

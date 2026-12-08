@@ -93,9 +93,6 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Map CANCELLED to LOST for Prisma enum
-    const status = validated.status === 'CANCELLED' ? 'LOST' : validated.status
-
     const product = await prisma.product.create({
       data: {
         ...validated,
@@ -106,7 +103,7 @@ export async function POST(request: NextRequest) {
         photos: validated.photos || [],
         isHistorical: true,
         lotId: validated.lotId ?? null,
-        status,
+        status: validated.status,
       },
     })
 

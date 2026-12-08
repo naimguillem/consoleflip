@@ -54,7 +54,7 @@ export interface ValuationResult {
 /**
  * Calculate percentile from sorted array
  */
-function percentile(arr: number[], p: number): number {
+export function percentile(arr: number[], p: number): number {
   if (arr.length === 0) return 0
   const index = (p / 100) * (arr.length - 1)
   const lower = Math.floor(index)
@@ -66,7 +66,7 @@ function percentile(arr: number[], p: number): number {
 /**
  * Remove outliers using IQR method
  */
-function removeOutliersIQR(values: number[]): number[] {
+export function removeOutliersIQR(values: number[]): number[] {
   if (values.length < 4) return values
   const sorted = [...values].sort((a, b) => a - b)
   const q1 = percentile(sorted, 25)
@@ -80,7 +80,7 @@ function removeOutliersIQR(values: number[]): number[] {
 /**
  * Remove outliers using standard deviation
  */
-function removeOutliersStdDev(values: number[], stdDevMultiplier: number = 2): number[] {
+export function removeOutliersStdDev(values: number[], stdDevMultiplier: number = 2): number[] {
   if (values.length < 3) return values
   const mean = values.reduce((a, b) => a + b, 0) / values.length
   const stdDev = Math.sqrt(values.reduce((sum, v) => sum + Math.pow(v - mean, 2), 0) / values.length)
@@ -151,7 +151,7 @@ async function getMarketStats(input: any, config: ValuationConfig): Promise<{
 /**
  * Calculate market value from prices
  */
-function calculateMarketValue(
+export function calculateMarketValue(
   soldPrices: number[],
   listedPrices: number[],
   config: ValuationConfig

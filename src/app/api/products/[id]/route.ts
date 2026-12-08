@@ -85,9 +85,6 @@ export async function PUT(
       roi = calculateROI(profit, totalCost)
     }
 
-    // Map CANCELLED to LOST for Prisma enum
-    const status = validated.status === 'CANCELLED' ? 'LOST' : validated.status
-
     const product = await prisma.product.update({
       where: { id, userId },
       data: {
@@ -97,7 +94,7 @@ export async function PUT(
         daysToSell,
         photos: validated.photos || [],
         lotId: validated.lotId ?? null,
-        status,
+        status: validated.status,
       },
     })
 

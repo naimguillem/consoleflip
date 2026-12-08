@@ -57,6 +57,7 @@ model Product {
   user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   lotId           String?
   lot             Lot?      @relation(fields: [lotId], references: [id], onDelete: SetNull)
+  subRegion       String?
 
   @@index([userId])
   @@index([status])
@@ -482,11 +483,13 @@ model PriceEntry {
   gameVariant      GameVariant? @relation("GameVariantPriceEntries", fields: [gameVariantId], references: [id], onDelete: Cascade)
   accessoryType    String?
   accessoryPlatform PlatformFamily?
+  accessoryKey     String?
   price           Int
   currency        String   @default("EUR")
   priceType       PriceType
   condition       RetroCondition
   region          Region
+  subRegion       String?
   sourceId        String
   source          PriceSource @relation(fields: [sourceId], references: [id])
   sourceUrl       String?

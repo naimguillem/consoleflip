@@ -4,11 +4,22 @@ import { productSchema } from '@/lib/validations'
 import { calculateTotalCost, calculateNetProfit, calculateMargin, calculateROI } from '@/lib/calculations'
 import { ProductStatus } from '@prisma/client'
 
+async function getDemoUserId() {
+  const demoUser = await prisma.user.findUnique({
+    where: { email: 'demo@consoleflip.com' },
+    select: { id: true }
+  })
+  if (!demoUser) {
+    throw new Error('Usuario demo no encontrado')
+  }
+  return demoUser.id
+}
+
 // GET /api/products - List all products
 export async function GET(request: NextRequest) {
   try {
+    const userId = await getDemoUserId()
     const { searchParams } = new URL(request.url)
-    const userId = searchParams.get('userId') || 'demo-user'
     const status = searchParams.get('status') as ProductStatus | null
     const model = searchParams.get('model')
 
@@ -34,8 +45,8 @@ export async function GET(request: NextRequest) {
 // POST /api/products - Create new product
 export async function POST(request: NextRequest) {
   try {
+    const userId = await getDemoUserId()
     const body = await request.json()
-    const userId = 'demo-user'
 
     const validated = productSchema.parse(body)
 

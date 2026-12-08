@@ -3,11 +3,22 @@ import { prisma } from '@/lib/prisma'
 import { marketPriceSchema } from '@/lib/validations'
 import { Condition, Platform } from '@prisma/client'
 
+async function getDemoUserId() {
+  const demoUser = await prisma.user.findUnique({
+    where: { email: 'demo@consoleflip.com' },
+    select: { id: true }
+  })
+  if (!demoUser) {
+    throw new Error('Usuario demo no encontrado')
+  }
+  return demoUser.id
+}
+
 // GET /api/market-prices - List all market prices
 export async function GET(request: NextRequest) {
   try {
+    const userId = await getDemoUserId()
     const { searchParams } = new URL(request.url)
-    const userId = searchParams.get('userId') || 'demo-user'
     const model = searchParams.get('model')
     const variant = searchParams.get('variant')
     const condition = searchParams.get('condition') as Condition | null
@@ -36,8 +47,8 @@ export async function GET(request: NextRequest) {
 // POST /api/market-prices - Create new market price
 export async function POST(request: NextRequest) {
   try {
+    const userId = await getDemoUserId()
     const body = await request.json()
-    const userId = 'demo-user'
 
     const validated = marketPriceSchema.parse(body)
 

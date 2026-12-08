@@ -2,15 +2,27 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { marketPriceSchema } from '@/lib/validations'
 
+async function getDemoUserId() {
+  const demoUser = await prisma.user.findUnique({
+    where: { email: 'demo@consoleflip.com' },
+    select: { id: true }
+  })
+  if (!demoUser) {
+    throw new Error('Usuario demo no encontrado')
+  }
+  return demoUser.id
+}
+
 // GET /api/market-prices/[id] - Get single market price
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = await getDemoUserId()
     const { id } = await params
     const price = await prisma.marketPrice.findUnique({
-      where: { id },
+      where: { id, userId },
     })
 
     if (!price) {
@@ -30,13 +42,14 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = await getDemoUserId()
     const { id } = await params
     const body = await request.json()
 
     const validated = marketPriceSchema.parse(body)
 
     const price = await prisma.marketPrice.update({
-      where: { id },
+      where: { id, userId },
       data: validated,
     })
 
@@ -56,9 +69,10 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = await getDemoUserId()
     const { id } = await params
     await prisma.marketPrice.delete({
-      where: { id },
+      where: { id, userId },
     })
 
     return NextResponse.json({ success: true })

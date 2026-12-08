@@ -3,15 +3,27 @@ import { prisma } from '@/lib/prisma'
 import { productSchema } from '@/lib/validations'
 import { calculateTotalCost, calculateNetProfit, calculateMargin, calculateROI } from '@/lib/calculations'
 
+async function getDemoUserId() {
+  const demoUser = await prisma.user.findUnique({
+    where: { email: 'demo@consoleflip.com' },
+    select: { id: true }
+  })
+  if (!demoUser) {
+    throw new Error('Usuario demo no encontrado')
+  }
+  return demoUser.id
+}
+
 // GET /api/products/[id] - Get single product
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = await getDemoUserId()
     const { id } = await params
     const product = await prisma.product.findUnique({
-      where: { id },
+      where: { id, userId },
       include: { lot: true },
     })
 
@@ -32,14 +44,18 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = await getDemoUserId()
     const { id } = await params
     const body = await request.json()
 
     const validated = productSchema.parse(body)
 
     // Fetch existing product to get purchaseDate for daysToSell calculation
-    const existingProduct = await prisma.product.findUnique({ where: { id } })
-    const purchaseDate = existingProduct?.purchaseDate ?? new Date()
+    const existingProduct = await prisma.product.findUnique({ where: { id, userId } })
+    if (!existingProduct) {
+      return NextResponse.json({ error: 'Producto no encontrado' }, { status: 404 })
+    }
+    const purchaseDate = existingProduct.purchaseDate
 
     // Calculate derived fields
     const totalCost = calculateTotalCost({
@@ -73,7 +89,7 @@ export async function PUT(
     const status = validated.status === 'CANCELLED' ? 'LOST' : validated.status
 
     const product = await prisma.product.update({
-      where: { id },
+      where: { id, userId },
       data: {
         ...validated,
         totalCost,
@@ -101,9 +117,10 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = await getDemoUserId()
     const { id } = await params
     await prisma.product.delete({
-      where: { id },
+      where: { id, userId },
     })
 
     return NextResponse.json({ success: true })

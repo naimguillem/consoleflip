@@ -2,6 +2,17 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { lotSchema } from '@/lib/validations'
 
+async function getDemoUserId() {
+  const demoUser = await prisma.user.findUnique({
+    where: { email: 'demo@consoleflip.com' },
+    select: { id: true }
+  })
+  if (!demoUser) {
+    throw new Error('Usuario demo no encontrado')
+  }
+  return demoUser.id
+}
+
 // GET /api/lots/[id] - Get single lot
 export async function GET(
   request: NextRequest,
@@ -9,8 +20,10 @@ export async function GET(
 ) {
   try {
     const { id } = await params
+    const userId = await getDemoUserId()
+
     const lot = await prisma.lot.findUnique({
-      where: { id },
+      where: { id, userId },
       include: { products: true },
     })
 
@@ -32,12 +45,13 @@ export async function PUT(
 ) {
   try {
     const { id } = await params
+    const userId = await getDemoUserId()
     const body = await request.json()
 
     const validated = lotSchema.parse(body)
 
     const lot = await prisma.lot.update({
-      where: { id },
+      where: { id, userId },
       data: validated,
     })
 
@@ -58,8 +72,10 @@ export async function DELETE(
 ) {
   try {
     const { id } = await params
+    const userId = await getDemoUserId()
+
     await prisma.lot.delete({
-      where: { id },
+      where: { id, userId },
     })
 
     return NextResponse.json({ success: true })

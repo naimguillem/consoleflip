@@ -5,11 +5,22 @@ import { calculateTotalCost, calculateNetProfit, calculateMargin, calculateROI }
 import * as Papa from 'papaparse'
 import { ProductStatus, Platform, Condition } from '@prisma/client'
 
+async function getDemoUserId() {
+  const demoUser = await prisma.user.findUnique({
+    where: { email: 'demo@consoleflip.com' },
+    select: { id: true }
+  })
+  if (!demoUser) {
+    throw new Error('Usuario demo no encontrado')
+  }
+  return demoUser.id
+}
+
 // GET /api/historial - List all historical operations (products with isHistorical or all products)
 export async function GET(request: NextRequest) {
   try {
+    const userId = await getDemoUserId()
     const { searchParams } = new URL(request.url)
-    const userId = searchParams.get('userId') || 'demo-user'
     const status = searchParams.get('status') as ProductStatus | null
     const model = searchParams.get('model')
     const platform = searchParams.get('platform') as Platform | null
@@ -53,8 +64,8 @@ export async function GET(request: NextRequest) {
 // POST /api/historial - Create new historical operation
 export async function POST(request: NextRequest) {
   try {
+    const userId = await getDemoUserId()
     const body = await request.json()
-    const userId = 'demo-user'
 
     const validated = productSchema.parse(body)
 
@@ -112,9 +123,9 @@ export async function POST(request: NextRequest) {
 // POST /api/historial/import - Import from CSV
 export async function PUT(request: NextRequest) {
   try {
+    const userId = await getDemoUserId()
     const formData = await request.formData()
     const file = formData.get('file') as File
-    const userId = 'demo-user'
 
     if (!file) {
       return NextResponse.json({ error: 'No se ha proporcionado archivo' }, { status: 400 })

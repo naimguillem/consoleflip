@@ -4,11 +4,22 @@ import { opportunitySchema } from '@/lib/validations'
 import { evaluateOpportunity, calculatePlatformFee } from '@/lib/calculations'
 import { OpportunityStatus, Platform, OpportunityRating } from '@prisma/client'
 
+async function getDemoUserId() {
+  const demoUser = await prisma.user.findUnique({
+    where: { email: 'demo@consoleflip.com' },
+    select: { id: true }
+  })
+  if (!demoUser) {
+    throw new Error('Usuario demo no encontrado')
+  }
+  return demoUser.id
+}
+
 // GET /api/opportunities - List all opportunities
 export async function GET(request: NextRequest) {
   try {
+    const userId = await getDemoUserId()
     const { searchParams } = new URL(request.url)
-    const userId = searchParams.get('userId') || 'demo-user' // TODO: Get from auth
     const status = searchParams.get('status') as OpportunityStatus | null
     const platform = searchParams.get('platform') as Platform | null
     const rating = searchParams.get('rating') as OpportunityRating | null
@@ -37,8 +48,8 @@ export async function GET(request: NextRequest) {
 // POST /api/opportunities - Create new opportunity
 export async function POST(request: NextRequest) {
   try {
+    const userId = await getDemoUserId()
     const body = await request.json()
-    const userId = 'demo-user' // TODO: Get from auth
 
     const validated = opportunitySchema.parse(body)
 

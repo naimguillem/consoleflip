@@ -3,15 +3,27 @@ import { prisma } from '@/lib/prisma'
 import { opportunitySchema } from '@/lib/validations'
 import { evaluateOpportunity, calculatePlatformFee } from '@/lib/calculations'
 
+async function getDemoUserId() {
+  const demoUser = await prisma.user.findUnique({
+    where: { email: 'demo@consoleflip.com' },
+    select: { id: true }
+  })
+  if (!demoUser) {
+    throw new Error('Usuario demo no encontrado')
+  }
+  return demoUser.id
+}
+
 // GET /api/opportunities/[id] - Get single opportunity
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = await getDemoUserId()
     const { id } = await params
     const opportunity = await prisma.opportunity.findUnique({
-      where: { id },
+      where: { id, userId },
     })
 
     if (!opportunity) {
@@ -31,6 +43,7 @@ export async function PUT(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = await getDemoUserId()
     const { id } = await params
     const body = await request.json()
 
@@ -49,7 +62,7 @@ export async function PUT(
     )
 
     const opportunity = await prisma.opportunity.update({
-      where: { id },
+      where: { id, userId },
       data: {
         ...validated,
         potentialProfit: evaluation.potentialProfit,
@@ -74,9 +87,10 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const userId = await getDemoUserId()
     const { id } = await params
     await prisma.opportunity.delete({
-      where: { id },
+      where: { id, userId },
     })
 
     return NextResponse.json({ success: true })

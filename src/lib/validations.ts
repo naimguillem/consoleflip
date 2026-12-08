@@ -41,6 +41,8 @@ export const opportunitySchema = z.object({
   maxRecommendedPrice: z.number().min(0).optional().nullable(),
   notes: z.string().optional(),
   status: z.enum(['PENDING', 'CONTACTING', 'BOUGHT', 'DISCARDED', 'EXPIRED']).default('PENDING'),
+  rating: z.enum(['GOOD', 'QUESTIONABLE', 'NOT_PROFITABLE', 'UNKNOWN']).optional(),
+  detectionDate: z.union([z.string(), z.date()]).optional().transform((val) => val ? new Date(val) : undefined),
 })
 
 export const marketPriceSchema = z.object({
@@ -55,6 +57,7 @@ export const marketPriceSchema = z.object({
   sourceUrl: z.string().url('URL inválida').or(z.literal('')).optional(),
   isSold: z.boolean().default(false),
   notes: z.string().optional(),
+  date: z.union([z.string(), z.date()]).optional().transform((val) => val ? new Date(val) : undefined),
 })
 
 export const productSchema = z.object({
@@ -71,11 +74,11 @@ export const productSchema = z.object({
   otherCosts: z.number().min(0).default(0),
   purchasePlatform: z.enum(['VINTED', 'WALLAPOP', 'EBAY', 'FACEBOOK_MARKETPLACE', 'CASH_CONVERTERS', 'GAME', 'CEC', 'OTHER']),
   purchaseUrl: z.string().url('URL inválida').or(z.literal('')).optional(),
-  purchaseDate: z.date().optional(),
+  purchaseDate: z.union([z.string(), z.date()]).optional().transform((val) => val ? new Date(val) : undefined),
   status: z.enum(['IN_INVENTORY', 'LISTED', 'SOLD', 'RETURNED', 'LOST', 'CANCELLED']).default('IN_INVENTORY'),
   salePrice: z.number().min(0).optional().nullable(),
   salePlatform: z.enum(['VINTED', 'WALLAPOP', 'EBAY', 'FACEBOOK_MARKETPLACE', 'CASH_CONVERTERS', 'GAME', 'CEC', 'OTHER']).optional().nullable(),
-  saleDate: z.date().optional().nullable(),
+  saleDate: z.union([z.string(), z.date()]).optional().nullable().transform((val) => val ? new Date(val) : undefined),
   saleFees: z.number().min(0).default(0),
   notes: z.string().optional(),
   photos: z.array(z.string()).default([]),
@@ -88,6 +91,7 @@ export const lotSchema = z.object({
   purchasePrice: z.number().min(0.01, 'Precio del lote requerido'),
   purchasePlatform: z.enum(['VINTED', 'WALLAPOP', 'EBAY', 'FACEBOOK_MARKETPLACE', 'CASH_CONVERTERS', 'GAME', 'CEC', 'OTHER']),
   purchaseUrl: z.string().url('URL inválida').or(z.literal('')).optional(),
+  purchaseDate: z.union([z.string(), z.date()]).optional().transform((val) => val ? new Date(val) : undefined),
   notes: z.string().optional(),
 })
 

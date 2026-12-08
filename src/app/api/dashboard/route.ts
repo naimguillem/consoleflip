@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
 
     if (!demoUser) {
       return NextResponse.json(
-        { error: 'Usuario demo no encontrado. Ejecuta el seed.' },
+        { error: 'Usuario demo no encontrado. Ejecuta el seed.', code: 'USER_NOT_FOUND' },
         { status: 404 }
       )
     }
@@ -92,8 +92,10 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('[Dashboard] Error fetching dashboard data:', error)
+    const message = error instanceof Error ? error.message : 'Unknown error'
+    const code = error instanceof Error && 'code' in error ? (error as any).code : 'UNKNOWN'
     return NextResponse.json(
-      { error: 'Error al obtener datos del dashboard', details: error instanceof Error ? error.message : 'Unknown error' },
+      { error: 'Error al obtener datos del dashboard', details: message, code },
       { status: 500 }
     )
   }

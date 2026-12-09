@@ -460,12 +460,43 @@ function parseHistorialRow(row: Record<string, string>) {
     purchaseDate = new Date() // Si no hay fecha, hoy
   }
 
-  // --- Detectar LOTES en descripción ---
+  // --- Detectar LOTES en descripción con nivel de confianza ---
   const articleLower = article.toLowerCase()
-  const isLot = articleLower.includes('lote') || articleLower.includes('pack') || 
-                articleLower.includes('paquete') || articleLower.includes('pack de') ||
-                articleLower.includes('conjunto') || articleLower.includes('+') ||
-                articleLower.includes('y ') // "consola y juego"
+  
+  // Reglas de detección con pesos de confianza
+  const lotRules = [
+    { pattern: /\blote\b/i, weight: 0.9, label: 'palabra "lote"' },
+    { pattern: /\bpack\b/i, weight: 0.85, label: 'palabra "pack"' },
+    { pattern: /\bpaquete\b/i, weight: 0.85, label: 'palabra "paquete"' },
+    { pattern: /\bpack de\b/i, weight: 0.9, label: '"pack de"' },
+    { pattern: /\bconjunto\b/i, weight: 0.8, label: 'palabra "conjunto"' },
+    { pattern: /\+\s*\d+/i, weight: 0.75, label: 'formato "+ N"' },
+    { pattern: /\b\d+\s*en\s*1\b/i, weight: 0.8, label: '"N en 1"' },
+    { pattern: /\b\d+\s*articulos?\b/i, weight: 0.7, label: '"N articulos"' },
+    { pattern: /\b\d+\s*juegos?\b/i, weight: 0.6, label: '"N juegos"' },
+    { pattern: /\b\d+\s*consolas?\b/i, weight: 0.6, label: '"N consolas"' },
+    { pattern: /\by\s+(?!un\b|una\b|el\b|la\b)/i, weight: 0.3, label: '"y" entre items' }, // baja confianza para "y"
+  ]
+  
+  let lotConfidence = 0
+  const matchedRules: string[] = []
+  
+  for (const rule of lotRules) {
+    if (rule.pattern.test(article)) {
+      lotConfidence = Math.max(lotConfidence, rule.weight)
+      matchedRules.push(rule.label)
+    }
+  }
+  
+  // Umbral para considerar lote (0.5 = confianza media)
+  const isLot = lotConfidence >= 0.5
+  
+  // Nivel de confianza legible
+  let confidenceLevel: 'ALTA' | 'MEDIA' | 'BAJA' | 'NINGUNA'
+  if (lotConfidence >= 0.8) confidenceLevel = 'ALTA'
+  else if (lotConfidence >= 0.5) confidenceLevel = 'MEDIA'
+  else if (lotConfidence > 0) confidenceLevel = 'BAJA'
+  else confidenceLevel = 'NINGUNA'
 
   return {
     name: article,
@@ -486,10 +517,19 @@ function parseHistorialRow(row: Record<string, string>) {
     salePlatform,
     saleDate,
     saleFees,
-    notes: `Página/ref: ${pageRef}${isLot ? ' | LOTE DETECTADO' : ''}`,
+    notes: `Página/ref: ${pageRef}${isLot ? ` | LOTE DETECTADO (${confidenceLevel}: ${matchedRules.join(', ')})` : ''}`,
     originalDescription: article,
     costKnown: true,
     costEstimated: false,
     operationType: isPurchase ? 'PURCHASE' : (isSale ? 'SALE' : 'UNKNOWN'),
+    // Metadatos de lote para reconciliación
+    ...(isLot ? {
+      lotDetection: {
+        confidence: lotConfidence,
+        confidenceLevel,
+        matchedRules,
+        suggested: true, // Pendiente de confirmación del usuario
+      }
+    } : {}),
   }
 }

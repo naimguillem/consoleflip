@@ -95,6 +95,15 @@ export const productSchema = z.object({
   costEstimated: z.boolean().default(false),
   originalDescription: z.string().optional(),
   purchaseOperationId: z.string().optional().nullable(),
+  // Metadatos de detección de lote
+  lotDetection: z.object({
+    confidence: z.number(),
+    confidenceLevel: z.enum(['ALTA', 'MEDIA', 'BAJA', 'NINGUNA']),
+    matchedRules: z.array(z.string()),
+    suggested: z.boolean(),
+    confirmed: z.boolean().optional(),
+    rejected: z.boolean().optional(),
+  }).optional(),
 })
 
 export const lotSchema = z.object({

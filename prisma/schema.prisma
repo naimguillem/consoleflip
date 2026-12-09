@@ -70,6 +70,8 @@ model Product {
   operationItems  OperationItem[]
   // Items de lote
   lotItems        LotItem[]
+  // Metadatos de detección de lote (para reconciliación)
+  lotDetection    Json?
 
   @@index([userId])
   @@index([status])

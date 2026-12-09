@@ -1,5 +1,7 @@
 'use client'
 
+export const dynamic = 'force-dynamic'
+
 import * as React from 'react'
 import { usePathname } from 'next/navigation'
 import { ThemeProvider } from '@/components/dashboard/theme-provider'

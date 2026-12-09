@@ -401,8 +401,12 @@ export default function HistorialPage() {
     return result
   }, [products, search, filterStatus, filterPlatform, filterModel, sortBy, sortDir])
 
-  const completedProducts = products.filter(p => p.status === "SOLD")
-  const pendingProducts = products.filter(p => p.status !== "SOLD" && p.status !== "LOST")
+  const completedProducts = products.filter(p => p.status === "SOLD" || p.status === "HISTORICAL_SALE")
+  const pendingProducts = products.filter(p => p.status === "IN_INVENTORY" || p.status === "LISTED" || p.status === "PENDING_RECONCILIATION")
+  const completedProductsFiltered = useMemo(() => 
+    filteredProducts.filter(p => p.status === "SOLD" || p.status === "HISTORICAL_SALE"), [filteredProducts])
+  const pendingProductsFiltered = useMemo(() => 
+    filteredProducts.filter(p => p.status === "IN_INVENTORY" || p.status === "LISTED" || p.status === "PENDING_RECONCILIATION"), [filteredProducts])
   const pendingCount = pendingProducts.length
   const pendingValue = pendingProducts.reduce((sum, p) => sum + p.totalCost, 0)
 
@@ -484,11 +488,17 @@ export default function HistorialPage() {
   }, [filteredProducts, handleEdit, handleDelete])
 
   const stats = useMemo(() => {
-    const sold = products.filter(p => p.status === "SOLD")
-    const totalInvested = products.reduce((sum, p) => sum + p.totalCost, 0)
-    const totalSales = sold.reduce((sum, p) => sum + (p.salePrice || 0), 0)
-    const netProfit = sold.reduce((sum, p) => sum + (p.profit || 0), 0)
-    const rois = sold.filter(p => p.profit !== undefined && p.totalCost > 0).map(p => (p.profit! / p.totalCost) * 100)
+    // Historical sales: HISTORICAL_SALE + legacy SOLD
+    const historicalSales = products.filter(p => p.status === "HISTORICAL_SALE" || p.status === "SOLD")
+    // Historical purchases
+    const historicalPurchases = products.filter(p => p.status === "HISTORICAL_PURCHASE")
+    // Current stock (physical items)
+    const currentStock = products.filter(p => p.status === "IN_INVENTORY" || p.status === "LISTED")
+    
+    const totalInvested = [...historicalPurchases, ...currentStock].reduce((sum, p) => sum + p.totalCost, 0)
+    const totalSales = products.filter(p => p.status === "SOLD").reduce((sum, p) => sum + (p.salePrice || 0), 0)
+    const netProfit = products.filter(p => p.status === "SOLD").reduce((sum, p) => sum + (p.profit || 0), 0)
+    const rois = products.filter(p => p.status === "SOLD" && p.profit !== undefined && p.totalCost > 0).map(p => (p.profit! / p.totalCost) * 100)
     const avgROI = rois.length > 0 ? rois.reduce((a, b) => a + b, 0) / rois.length : 0
     return { count: products.length, totalInvested, totalSales, netProfit, avgROI }
   }, [products])
@@ -667,16 +677,202 @@ export default function HistorialPage() {
 
         <TabsContent value="completed">
           <Card>
-            <CardContent className="pt-6 text-center py-8">
-              <p className="text-muted-foreground">Selecciona la pestaña "Todas" o "Stock actual" para ver las operaciones</p>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Fecha compra</TableHead>
+                      <TableHead>Producto</TableHead>
+                      <TableHead>Plataforma</TableHead>
+                      <TableHead className="text-right">Coste total</TableHead>
+                      <TableHead className="text-right">Precio venta</TableHead>
+                      <TableHead className="text-right">Beneficio</TableHead>
+                      <TableHead className="text-right">ROI</TableHead>
+                      <TableHead>Estado</TableHead>
+                      <TableHead>Fecha venta</TableHead>
+                      <TableHead className="text-right">Acciones</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {completedProductsFiltered.map(product => {
+                      const totalCost = product.totalCost
+                      const salePrice = product.salePrice
+                      const profit = product.profit
+                      const saleFees = product.saleFees
+                      
+                      const margin = profit !== null && profit !== undefined && totalCost > 0
+                        ? (profit / totalCost) * 100
+                        : salePrice && totalCost > 0
+                        ? ((salePrice - totalCost - saleFees) / totalCost) * 100
+                        : 0
+
+                      return (
+                        <TableRow key={product.id}>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {new Date(product.purchaseDate).toLocaleDateString("es-ES")}
+                          </TableCell>
+                          <TableCell>
+                            <div>
+                              <p className="font-medium">{product.name}</p>
+                              <p className="text-sm text-muted-foreground">
+                                {product.model} {product.variant && `• ${product.variant}`}
+                                {product.capacity && `• ${product.capacity}`}
+                                {product.edition && `• ${product.edition}`}
+                              </p>
+                              <Badge variant="outline">{getConditionLabel(product.condition)}</Badge>
+                              {product.costKnown ? (
+                                <Badge variant="secondary" className="ml-1">Coste conocido</Badge>
+                              ) : product.costEstimated ? (
+                                <Badge variant="warning" className="ml-1">Coste estimado</Badge>
+                              ) : (
+                                <Badge variant="destructive" className="ml-1">Coste desconocido</Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{getPlatformLabel(product.purchasePlatform)}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right font-mono">{formatCurrency(totalCost)}</TableCell>
+                          <TableCell className="text-right font-mono">
+                            {salePrice ? formatCurrency(salePrice) : "-"}
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-medium">
+                            {profit !== null && profit !== undefined
+                              ? formatCurrency(profit)
+                              : salePrice
+                              ? formatCurrency(salePrice - totalCost - saleFees)
+                              : "-"}
+                            {profit !== null && profit !== undefined && profit < 0 && " (Pérdida)"}
+                          </TableCell>
+                          <TableCell className="text-right font-mono">
+                            {profit !== null && profit !== undefined && totalCost > 0
+                              ? formatPercent((profit / totalCost) * 100)
+                              : salePrice && totalCost > 0
+                              ? formatPercent(((salePrice - totalCost - saleFees) / totalCost) * 100)
+                              : "-"}
+                          </TableCell>
+                          <TableCell>{getStatusBadge(product.status)}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {product.saleDate ? new Date(product.saleDate).toLocaleDateString("es-ES") : "-"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <Button variant="ghost" size="icon" onClick={() => handleEdit(product)}>
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" onClick={() => handleDelete(product.id)}>
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>
 
         <TabsContent value="pending">
           <Card>
-            <CardContent className="pt-6 text-center py-8">
-              <p className="text-muted-foreground">Selecciona la pestaña "Todas" o "Histórico vendidas" para ver las operaciones</p>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Fecha compra</TableHead>
+                      <TableHead>Producto</TableHead>
+                      <TableHead>Plataforma</TableHead>
+                      <TableHead className="text-right">Coste total</TableHead>
+                      <TableHead className="text-right">Precio venta</TableHead>
+                      <TableHead className="text-right">Beneficio</TableHead>
+                      <TableHead className="text-right">ROI</TableHead>
+                      <TableHead>Estado</TableHead>
+                      <TableHead>Fecha venta</TableHead>
+                      <TableHead className="text-right">Acciones</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {pendingProductsFiltered.map(product => {
+                      const totalCost = product.totalCost
+                      const salePrice = product.salePrice
+                      const profit = product.profit
+                      const saleFees = product.saleFees
+                      
+                      const margin = profit !== null && profit !== undefined && totalCost > 0
+                        ? (profit / totalCost) * 100
+                        : salePrice && totalCost > 0
+                        ? ((salePrice - totalCost - saleFees) / totalCost) * 100
+                        : 0
+
+                      return (
+                        <TableRow key={product.id}>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {new Date(product.purchaseDate).toLocaleDateString("es-ES")}
+                          </TableCell>
+                          <TableCell>
+                            <div>
+                              <p className="font-medium">{product.name}</p>
+                              <p className="text-sm text-muted-foreground">
+                                {product.model} {product.variant && `• ${product.variant}`}
+                                {product.capacity && `• ${product.capacity}`}
+                                {product.edition && `• ${product.edition}`}
+                              </p>
+                              <Badge variant="outline">{getConditionLabel(product.condition)}</Badge>
+                              {product.costKnown ? (
+                                <Badge variant="secondary" className="ml-1">Coste conocido</Badge>
+                              ) : product.costEstimated ? (
+                                <Badge variant="warning" className="ml-1">Coste estimado</Badge>
+                              ) : (
+                                <Badge variant="destructive" className="ml-1">Coste desconocido</Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline">{getPlatformLabel(product.purchasePlatform)}</Badge>
+                          </TableCell>
+                          <TableCell className="text-right font-mono">{formatCurrency(totalCost)}</TableCell>
+                          <TableCell className="text-right font-mono">
+                            {salePrice ? formatCurrency(salePrice) : "-"}
+                          </TableCell>
+                          <TableCell className="text-right font-mono font-medium">
+                            {profit !== null && profit !== undefined
+                              ? formatCurrency(profit)
+                              : salePrice
+                              ? formatCurrency(salePrice - totalCost - saleFees)
+                              : "-"}
+                            {profit !== null && profit !== undefined && profit < 0 && " (Pérdida)"}
+                          </TableCell>
+                          <TableCell className="text-right font-mono">
+                            {profit !== null && profit !== undefined && totalCost > 0
+                              ? formatPercent((profit / totalCost) * 100)
+                              : salePrice && totalCost > 0
+                              ? formatPercent(((salePrice - totalCost - saleFees) / totalCost) * 100)
+                              : "-"}
+                          </TableCell>
+                          <TableCell>{getStatusBadge(product.status)}</TableCell>
+                          <TableCell className="text-sm text-muted-foreground">
+                            {product.saleDate ? new Date(product.saleDate).toLocaleDateString("es-ES") : "-"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <Button variant="ghost" size="icon" onClick={() => handleEdit(product)}>
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                              <Button variant="ghost" size="icon" onClick={() => handleDelete(product.id)}>
+                                <Trash2 className="h-4 w-4 text-destructive" />
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

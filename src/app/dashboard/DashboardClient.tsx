@@ -12,7 +12,7 @@ import {
   ArrowUpRight, ArrowDownRight, Calendar, Users, Package as PackageIcon, 
   ShoppingBag, BarChart3, ChevronRight, AlertCircle, Clock, Radar, Calculator 
 } from 'lucide-react'
-import { formatCurrency, formatPercent } from '@/lib/calculations'
+import { formatCurrency, formatPercent, centsToEuros } from '@/lib/calculations'
 import { cn } from '@/lib/utils'
 import {
   BarChart,
@@ -210,6 +210,13 @@ function ProfitChart({ data }: { data: Array<{ month: string; profit: number; in
     )
   }
 
+  // Convert cents to euros for display
+  const dataEuros = data.map(d => ({
+    month: d.month,
+    profit: d.profit / 100,
+    invested: d.invested / 100,
+  }))
+
   return (
     <Card className="h-full">
       <CardHeader className="flex flex-row items-center justify-between">
@@ -228,7 +235,7 @@ function ProfitChart({ data }: { data: Array<{ month: string; profit: number; in
       <CardContent>
         <div className="h-72">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} layout="vertical">
+            <BarChart data={dataEuros} layout="vertical">
               <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />
               <XAxis 
                 type="number" 
@@ -512,9 +519,6 @@ export default function DashboardClient({ initialData }: DashboardClientProps) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Initial data is already provided from server, no need to fetch again
-  // But we can add a refresh button if needed
-
   if (loading && !initialData) {
     return (
       <div className="space-y-6 animate-fade-in">
@@ -600,7 +604,7 @@ export default function DashboardClient({ initialData }: DashboardClientProps) {
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <MetricCard
           title="Beneficio Neto Total"
-          value={m.historical.totalProfit.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}
+          value={formatCurrency(m.historical.totalProfit)}
           icon={DollarSign}
           iconColor="text-green-500"
           description="Beneficio acumulado de ventas completadas"
@@ -609,7 +613,7 @@ export default function DashboardClient({ initialData }: DashboardClientProps) {
         />
         <MetricCard
           title="Capital Invertido"
-          value={m.historical.totalInvested.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}
+          value={formatCurrency(m.historical.totalInvested)}
           icon={Package}
           iconColor="text-blue-500"
           description="Coste total de productos en stock y vendidos"
@@ -617,7 +621,7 @@ export default function DashboardClient({ initialData }: DashboardClientProps) {
         />
         <MetricCard
           title="Valor Inventario"
-          value={m.currentStock.inventoryValue.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}
+          value={formatCurrency(m.currentStock.inventoryValue)}
           icon={Target}
           iconColor="text-purple-500"
           description="Precio de venta estimado de productos en stock"
@@ -640,12 +644,12 @@ export default function DashboardClient({ initialData }: DashboardClientProps) {
           value={m.historical.productsSold}
           icon={ShoppingBag}
           iconColor="text-emerald-500"
-          description="Operaciones completadas con éxito"
+          description="Operaciones completadas con éxito (estado SOLD)"
           change={{ value: 0, label: 'vs mes anterior' }}
         />
         <MetricCard
           title="Beneficio Medio/Op"
-          value={m.historical.avgProfitPerOp.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}
+          value={formatCurrency(Math.round(m.historical.avgProfitPerOp))}
           icon={DollarSign}
           iconColor="text-cyan-500"
           description="Rentabilidad promedio por operación cerrada"

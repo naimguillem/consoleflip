@@ -391,40 +391,42 @@ function parseHistorialRow(row: Record<string, string>) {
   const isSale = operationType.toLowerCase().includes('venta')
 
   // --- Mapear ESTADO ---
-  // Para compras: 'Concluida (según filtro previo)' → IN_INVENTORY (si no hay venta) o SOLD (si luego se vendió)
-  // Para ventas: 'Completada', 'Enviado / en curso', 'En tránsito / pendiente de entrega' → SOLD / LISTED
-  let status: 'IN_INVENTORY' | 'LISTED' | 'SOLD' | 'RETURNED' | 'LOST' = 'IN_INVENTORY'
+  // IMPORTANTE: Las operaciones históricas NO afectan al stock actual.
+  // Usamos estados históricos que NO implican stock actual.
+  let status: 'IN_INVENTORY' | 'LISTED' | 'SOLD' | 'RETURNED' | 'LOST' | 'HISTORICAL_PURCHASE' | 'HISTORICAL_SALE' = 'HISTORICAL_PURCHASE'
   
   if (isPurchase) {
-    // Compra: por defecto en inventario, SOLD solo si luego se vendió (no detectable aquí)
+    // Compras históricas: registramos como HISTORICAL_PURCHASE
+    // NO van a stock actual. El usuario decidirá luego qué sigue en stock via reconciliación.
     const normalizedStatus = statusStr.toLowerCase()
     if (normalizedStatus.includes('devuelta') || normalizedStatus.includes('cancelad')) {
-      status = 'LOST'
+      status = 'LOST' // Compra cancelada/devuelta
     } else {
-      status = 'IN_INVENTORY' // Compra concluida = en inventario hasta que se venda
+      status = 'HISTORICAL_PURCHASE' // Compra histórica, no implica stock actual
     }
   } else if (isSale) {
-    // Venta
+    // Ventas históricas: registramos como HISTORICAL_SALE
+    // No afectan al stock actual (ya se vendieron en el pasado)
     const normalizedStatus = statusStr.toLowerCase()
     if (normalizedStatus.includes('completad')) {
-      status = 'SOLD'
+      status = 'HISTORICAL_SALE'
     } else if (normalizedStatus.includes('enviad') || normalizedStatus.includes('tránsito') || normalizedStatus.includes('pendiente')) {
-      status = 'LISTED' // Enviado/pendiente = aún no completada del todo
+      status = 'HISTORICAL_SALE' // Ventas en tránsito también son históricas
     } else {
-      status = 'SOLD' // Por defecto venta = completada
+      status = 'HISTORICAL_SALE' // Por defecto venta = completada
     }
   } else {
     // Fallback: mapeo legacy
-    const statusMap: Record<string, 'IN_INVENTORY' | 'LISTED' | 'SOLD' | 'RETURNED' | 'LOST'> = {
-      'SOLD': 'SOLD', 'LISTED': 'LISTED', 'IN_INVENTORY': 'IN_INVENTORY',
+    const statusMap: Record<string, 'IN_INVENTORY' | 'LISTED' | 'SOLD' | 'RETURNED' | 'LOST' | 'HISTORICAL_PURCHASE' | 'HISTORICAL_SALE'> = {
+      'SOLD': 'HISTORICAL_SALE', 'LISTED': 'LISTED', 'IN_INVENTORY': 'IN_INVENTORY',
       'RETURNED': 'RETURNED', 'LOST': 'LOST', 'CANCELLED': 'LOST',
-      'Vendido': 'SOLD', 'En venta': 'LISTED', 'En inventario': 'IN_INVENTORY',
+      'Vendido': 'HISTORICAL_SALE', 'En venta': 'LISTED', 'En inventario': 'IN_INVENTORY',
       'Devuelto': 'RETURNED', 'Perdido': 'LOST', 'Cancelado': 'LOST',
-      'Completada': 'SOLD', 'Concluida': 'IN_INVENTORY', // Concluida compra = en inventario
-      'Concluida (según filtro previo)': 'IN_INVENTORY',
+      'Completada': 'HISTORICAL_SALE', 'Concluida': 'HISTORICAL_PURCHASE',
+      'Concluida (según filtro previo)': 'HISTORICAL_PURCHASE',
       'Enviado / en curso': 'LISTED', 'En tránsito / pendiente de entrega': 'LISTED',
     }
-    status = statusMap[statusStr] || 'IN_INVENTORY'
+    status = statusMap[statusStr] || 'HISTORICAL_PURCHASE'
   }
 
   // --- Parsear PLATAFORMA ---

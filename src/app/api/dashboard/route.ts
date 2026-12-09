@@ -41,18 +41,23 @@ export async function GET(request: NextRequest) {
 
     console.log('[Dashboard] Products:', products.length, 'Opportunities:', opportunities.length)
 
-    // Separar: Histórico (isHistorical=true) vs Stock Actual (status IN_INVENTORY/LISTED)
-    const historicalProducts = products.filter(p => p.isHistorical === true)
-    const soldProducts = historicalProducts.filter(p => p.status === 'SOLD')
+    // Separar: Histórico vs Stock Actual
+    // Histórico: HISTORICAL_PURCHASE, HISTORICAL_SALE, SOLD (legacy)
+    // Stock Actual: IN_INVENTORY, LISTED
+    // Pendientes: PENDING_RECONCILIATION
+    const historicalPurchases = products.filter(p => p.status === 'HISTORICAL_PURCHASE')
+    const historicalSales = products.filter(p => p.status === 'HISTORICAL_SALE' || p.status === 'SOLD')
     const currentStockProducts = products.filter(p => p.status === 'IN_INVENTORY' || p.status === 'LISTED')
+    const pendingReconciliation = products.filter(p => p.status === 'PENDING_RECONCILIATION')
     const listedProducts = products.filter(p => p.status === 'LISTED')
     const inInventoryProducts = products.filter(p => p.status === 'IN_INVENTORY')
+    const allHistorical = [...historicalPurchases, ...historicalSales]
 
-    // Métricas HISTÓRICO (solo productos marcados como históricos)
-    const totalProfitHistorical = soldProducts.reduce((sum, p) => sum + (p.profit || 0), 0)
-    const totalInvestedHistorical = historicalProducts.reduce((sum, p) => sum + p.totalCost, 0)
-    const totalSalesHistorical = soldProducts.reduce((sum, p) => sum + (p.salePrice || 0), 0)
-    const totalFeesHistorical = soldProducts.reduce((sum, p) => sum + (p.saleFees || 0), 0)
+    // Métricas HISTÓRICO (operaciones cerradas)
+    const totalProfitHistorical = historicalSales.reduce((sum, p) => sum + (p.profit || 0), 0)
+    const totalInvestedHistorical = [...historicalPurchases, ...historicalSales].reduce((sum, p) => sum + p.totalCost, 0)
+    const totalSalesHistorical = historicalSales.reduce((sum, p) => sum + (p.salePrice || 0), 0)
+    const totalFeesHistorical = historicalSales.reduce((sum, p) => sum + (p.saleFees || 0), 0)
 
     // Métricas STOCK ACTUAL
     // inventoryValue: precio de venta estimado si está en venta, sino coste total
@@ -65,13 +70,13 @@ export async function GET(request: NextRequest) {
     const investedInStock = currentStockProducts.reduce((sum, p) => sum + p.totalCost, 0)
     const productsForSale = listedProducts.length
     const productsInInventory = inInventoryProducts.length
-    const productsSold = soldProducts.length
+    const productsSold = historicalSales.length
     const avgProfitPerOp = productsSold > 0 ? totalProfitHistorical / productsSold : 0
     const profitability = totalInvestedHistorical > 0 ? (totalProfitHistorical / totalInvestedHistorical) * 100 : 0
     const savedOpportunities = opportunities.filter(o => o.status === 'PENDING' || o.status === 'CONTACTING').length
 
     // Beneficio confirmado vs estimado vs desconocido
-    const confirmedProfit = soldProducts
+    const confirmedProfit = historicalSales
       .filter(p => p.costKnown && p.profit !== null)
       .reduce((sum, p) => sum + (p.profit || 0), 0)
     const estimatedProfit = currentStockProducts
@@ -82,19 +87,19 @@ export async function GET(request: NextRequest) {
       .length
 
     // Monthly data for charts
-    const monthlyProfit = soldProducts
+    const monthlyProfit = historicalSales
       .filter(p => p.saleDate)
       .map(p => ({
         date: new Date(p.saleDate!),
         value: p.profit || 0,
       }))
 
-    const monthlyInvested = historicalProducts.map(p => ({
+    const monthlyInvested = [...historicalPurchases, ...historicalSales].map(p => ({
       date: new Date(p.purchaseDate),
       value: p.totalCost,
     }))
 
-    const monthlySales = soldProducts
+    const monthlySales = historicalSales
       .filter(p => p.saleDate)
       .map(p => ({
         date: new Date(p.saleDate!),
@@ -130,7 +135,7 @@ export async function GET(request: NextRequest) {
       }))
 
     return NextResponse.json({
-      // Histórico (operaciones marcadas como históricas)
+      // Histórico (operaciones cerradas)
       historical: {
         totalProfit: totalProfitHistorical,
         totalInvested: totalInvestedHistorical,
@@ -146,9 +151,16 @@ export async function GET(request: NextRequest) {
         investedInStock,
         productsForSale,
         productsInInventory,
-        confirmedProfit,
+        confirmedProfit: historicalSales
+          .filter(p => p.costKnown && p.profit !== null)
+          .reduce((sum, p) => sum + (p.profit || 0), 0),
         estimatedProfit,
         unknownProfitCount: unknownProfit,
+      },
+      // Pendientes de reconciliación
+      pendingReconciliation: {
+        count: pendingReconciliation.length,
+        totalCost: pendingReconciliation.reduce((sum, p) => sum + p.totalCost, 0),
       },
       // Oportunidades
       savedOpportunities,

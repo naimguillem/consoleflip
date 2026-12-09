@@ -235,6 +235,11 @@ enum ProductStatus {
   SOLD
   RETURNED
   LOST
+  // Historical operations (no stock implication)
+  HISTORICAL_PURCHASE
+  HISTORICAL_SALE
+  // Items pending reconciliation with physical stock
+  PENDING_RECONCILIATION
 }
 
 enum OpportunityStatus {

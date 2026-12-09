@@ -16,7 +16,7 @@ async function getDemoUserId() {
   return demoUser.id
 }
 
-// GET /api/historial - List all historical operations
+// GET /api/historial - List all historical operations (products with isHistorical or all products)
 export async function GET(request: NextRequest) {
   try {
     const userId = await getDemoUserId()
@@ -134,29 +134,71 @@ export async function PUT(request: NextRequest) {
     const csvImport = await prisma.csvImport.create({
       data: {
         userId,
-        templateId: 'historial-default', // Se creará template por defecto si no existe
+        templateId: 'historial-default',
         fileName: file.name,
         fileSize: file.size,
         status: 'PROCESSING',
       },
     })
 
-    const text = await file.text()
-    const results = Papa.parse(text, {
-      header: true,
-      skipEmptyLines: true,
-    })
+    // Detectar si es Excel (.xlsx, .xls) o CSV
+    const isExcel = file.name.endsWith('.xlsx') || file.name.endsWith('.xls')
+    let allRows: Record<string, string>[] = []
+    let csvErrors: any[] = []
 
-    if (results.errors.length > 0) {
-      console.warn('CSV parse warnings:', results.errors)
+    if (isExcel) {
+      // Parsear Excel con xlsx
+      const XLSX = await import('xlsx')
+      const buffer = await file.arrayBuffer()
+      const wb = XLSX.read(buffer, { type: 'array' })
+
+      // Solo procesar hojas "Compras" y "Ventas" — saltar "Resumen" y "Todas operaciones" (duplicados)
+      const sheetsToProcess = wb.SheetNames.filter(name => name === 'Compras' || name === 'Ventas')
+      
+      for (const sheetName of sheetsToProcess) {
+        const ws = wb.Sheets[sheetName]
+        if (!ws['!ref']) continue
+        const range = XLSX.utils.decode_range(ws['!ref'])
+        
+        // Obtener headers de la primera fila
+        const headers: string[] = []
+        for (let C = range.s.c; C <= range.e.c; ++C) {
+          const cell = ws[XLSX.utils.encode_cell({r: 0, c: C})]
+          headers.push(cell ? cell.v : `col${C}`)
+        }
+
+        for (let R = 1; R <= range.e.r; ++R) {
+          const row: Record<string, string> = {}
+          for (let C = range.s.c; C <= range.e.c; ++C) {
+            const cell = ws[XLSX.utils.encode_cell({r: R, c: C})]
+            row[headers[C]] = cell ? String(cell.v) : ''
+          }
+          row._sourceSheet = sheetName
+          allRows.push(row)
+        }
+      }
+    } else {
+      // CSV fallback
+      const text = await file.text()
+      const results = Papa.parse(text, {
+        header: true,
+        skipEmptyLines: true,
+      })
+      if (results.errors.length > 0) {
+        console.warn('CSV parse warnings:', results.errors)
+      }
+      allRows = results.data as Record<string, string>[]
     }
 
-    const rows = results.data as Record<string, string>[]
-    const totalRows = rows.length
+    if (csvErrors.length > 0) {
+      console.warn('CSV parse warnings:', csvErrors)
+    }
+
+    const totalRows = allRows.length
 
     // Preview mode - no confirm
     if (!confirm) {
-      const previewData = rows.slice(0, 10).map((row, index) => ({
+      const previewData = allRows.slice(0, 10).map((row, index) => ({
         rowNumber: index + 1,
         rawData: row,
         parsed: parseHistorialRow(row),
@@ -197,8 +239,8 @@ export async function PUT(request: NextRequest) {
     let createdRows = 0
     let errorRows = 0
 
-    for (let i = 0; i < rows.length; i++) {
-      const row = rows[i]
+    for (let i = 0; i < allRows.length; i++) {
+      const row = allRows[i]
       const rowNumber = i + 1
 
       try {
@@ -209,7 +251,7 @@ export async function PUT(request: NextRequest) {
           throw new Error('Faltan campos obligatorios (nombre, modelo, precio compra)')
         }
 
-        // Check duplicate (idempotency)
+        // Check duplicate (idempotency) - hash por operación
         const existing = await prisma.product.findFirst({
           where: {
             userId,
@@ -222,7 +264,7 @@ export async function PUT(request: NextRequest) {
         })
 
         if (existing) {
-          errors.push({ row: rowNumber, error: 'Duplicado detectado', rawData: row })
+          errors.push({ row: rowNumber, error: 'Duplicado detectado (idempotencia)', rawData: row })
           errorRows++
           continue
         }
@@ -316,54 +358,85 @@ export async function PUT(request: NextRequest) {
 }
 
 function parseHistorialRow(row: Record<string, string>) {
-  const purchasePrice = Math.round((parseFloat(row['Precio compra'] || row['purchasePrice'] || row['Importe (€)'] || '0') || 0) * 100)
-  const shippingCost = Math.round((parseFloat(row['Envío'] || row['shippingCost'] || '0') || 0) * 100)
-  const repairCost = Math.round((parseFloat(row['Reparación'] || row['repairCost'] || '0') || 0) * 100)
-  const accessoriesCost = Math.round((parseFloat(row['Accesorios'] || row['accessoriesCost'] || '0') || 0) * 100)
-  const otherCosts = Math.round((parseFloat(row['Otros gastos'] || row['otherCosts'] || '0') || 0) * 100)
-  const salePrice = row['Precio venta'] || row['salePrice'] ? Math.round((parseFloat(row['Precio venta'] || row['salePrice']) || 0) * 100) : null
-  const saleFees = Math.round((parseFloat(row['Comisiones'] || row['saleFees'] || '0') || 0) * 100)
+  // ===== COLUMNAS EXCEL REAL (Vinted/Wallapop) =====
+  // 'Plataforma', 'Tipo de operación', 'Estado', 'Artículo', 'Importe (€)', 'Categoría / sistema', 'Fecha', 'Página / referencia'
+  
+  const platformStr = row['Plataforma'] || row['Plataforma compra'] || 'VINTED'
+  const operationType = row['Tipo de operación'] || row['Tipo operación'] || '' // 'Compra' | 'Venta'
+  const statusStr = row['Estado'] || row['Estado operación'] || row['status'] || ''
+  const article = row['Artículo'] || row['Producto'] || row['name'] || ''
+  const amount = parseFloat(row['Importe (€)'] || row['Importe'] || row['Precio compra'] || row['purchasePrice'] || '0') || 0
+  const category = row['Categoría / sistema'] || row['Modelo'] || row['model'] || ''
+  const dateStr = row['Fecha'] || row['Fecha compra'] || row['purchaseDate'] || ''
+  const pageRef = row['Página / referencia'] || row['pageRef'] || ''
 
-  // Map status string to ProductStatus
-  const statusStr = row['Estado operación'] || row['status'] || row['Estado'] || 'SOLD'
-  const statusMap: Record<string, ProductStatus> = {
-    'SOLD': 'SOLD',
-    'LISTED': 'LISTED',
-    'IN_INVENTORY': 'IN_INVENTORY',
-    'RETURNED': 'RETURNED',
-    'LOST': 'LOST',
-    'CANCELLED': 'LOST',
-    'Vendido': 'SOLD',
-    'En venta': 'LISTED',
-    'En inventario': 'IN_INVENTORY',
-    'Devuelto': 'RETURNED',
-    'Perdido': 'LOST',
-    'Cancelado': 'LOST',
-    'Completada': 'SOLD',
-    'Concluida': 'SOLD',
-    'Concluida (según filtro previo)': 'SOLD',
-    'Enviado / en curso': 'LISTED',
-    'En tránsito / pendiente de entrega': 'LISTED',
+  // --- Importe en céntimos ---
+  const purchasePrice = Math.round(amount * 100)
+
+  // --- Costes adicionales (no existen en Excel → 0) ---
+  const shippingCost = 0
+  const repairCost = 0
+  const accessoriesCost = 0
+  const otherCosts = 0
+
+  // --- Venta (no hay columnas en Excel → null) ---
+  const salePrice = null
+  const saleFees = 0
+  const saleDate = null
+  const salePlatform = null
+
+  // --- Mapear TIPO DE OPERACIÓN ---
+  // 'Compra' → compra, 'Venta' → venta
+  const isPurchase = operationType.toLowerCase().includes('compra')
+  const isSale = operationType.toLowerCase().includes('venta')
+
+  // --- Mapear ESTADO ---
+  // Para compras: 'Concluida (según filtro previo)' → IN_INVENTORY (si no hay venta) o SOLD (si luego se vendió)
+  // Para ventas: 'Completada', 'Enviado / en curso', 'En tránsito / pendiente de entrega' → SOLD / LISTED
+  let status: 'IN_INVENTORY' | 'LISTED' | 'SOLD' | 'RETURNED' | 'LOST' = 'IN_INVENTORY'
+  
+  if (isPurchase) {
+    // Compra: por defecto en inventario, SOLD solo si luego se vendió (no detectable aquí)
+    const normalizedStatus = statusStr.toLowerCase()
+    if (normalizedStatus.includes('devuelta') || normalizedStatus.includes('cancelad')) {
+      status = 'LOST'
+    } else {
+      status = 'IN_INVENTORY' // Compra concluida = en inventario hasta que se venda
+    }
+  } else if (isSale) {
+    // Venta
+    const normalizedStatus = statusStr.toLowerCase()
+    if (normalizedStatus.includes('completad')) {
+      status = 'SOLD'
+    } else if (normalizedStatus.includes('enviad') || normalizedStatus.includes('tránsito') || normalizedStatus.includes('pendiente')) {
+      status = 'LISTED' // Enviado/pendiente = aún no completada del todo
+    } else {
+      status = 'SOLD' // Por defecto venta = completada
+    }
+  } else {
+    // Fallback: mapeo legacy
+    const statusMap: Record<string, 'IN_INVENTORY' | 'LISTED' | 'SOLD' | 'RETURNED' | 'LOST'> = {
+      'SOLD': 'SOLD', 'LISTED': 'LISTED', 'IN_INVENTORY': 'IN_INVENTORY',
+      'RETURNED': 'RETURNED', 'LOST': 'LOST', 'CANCELLED': 'LOST',
+      'Vendido': 'SOLD', 'En venta': 'LISTED', 'En inventario': 'IN_INVENTORY',
+      'Devuelto': 'RETURNED', 'Perdido': 'LOST', 'Cancelado': 'LOST',
+      'Completada': 'SOLD', 'Concluida': 'IN_INVENTORY', // Concluida compra = en inventario
+      'Concluida (según filtro previo)': 'IN_INVENTORY',
+      'Enviado / en curso': 'LISTED', 'En tránsito / pendiente de entrega': 'LISTED',
+    }
+    status = statusMap[statusStr] || 'IN_INVENTORY'
   }
-  const status = statusMap[statusStr] || 'SOLD'
 
-  // Parse platform
-  const platformStr = row['Plataforma compra'] || row['purchasePlatform'] || row['Plataforma'] || 'VINTED'
+  // --- Parsear PLATAFORMA ---
   const platformMap: Record<string, Platform> = {
-    'VINTED': 'VINTED',
-    'WALLAPOP': 'WALLAPOP',
-    'EBAY': 'EBAY',
-    'FACEBOOK_MARKETPLACE': 'FACEBOOK_MARKETPLACE',
-    'CASH_CONVERTERS': 'CASH_CONVERTERS',
-    'GAME': 'GAME',
-    'CEC': 'CEC',
-    'OTHER': 'OTHER',
-    'Vinted': 'VINTED',
-    'Wallapop': 'WALLAPOP',
+    'VINTED': 'VINTED', 'WALLAPOP': 'WALLAPOP', 'EBAY': 'EBAY',
+    'FACEBOOK_MARKETPLACE': 'FACEBOOK_MARKETPLACE', 'CASH_CONVERTERS': 'CASH_CONVERTERS',
+    'GAME': 'GAME', 'CEC': 'CEC', 'OTHER': 'OTHER',
+    'Vinted': 'VINTED', 'Wallapop': 'WALLAPOP',
   }
   const purchasePlatform = platformMap[platformStr] || 'VINTED'
 
-  // Parse condition
+  // --- Parsear CONDICIÓN (desde categoría/artículo si no hay columna) ---
   const conditionStr = row['Estado'] || row['condition'] || 'GOOD'
   const conditionMap: Record<string, Condition> = {
     'NEW': 'NEW', 'Nuevo': 'NEW', 'Mint': 'NEW', 'MINT': 'NEW',
@@ -375,24 +448,29 @@ function parseHistorialRow(row: Record<string, string>) {
   }
   const condition = conditionMap[conditionStr] || 'GOOD'
 
-  // Parse sale platform
-  const salePlatformStr = row['Plataforma venta'] || row['salePlatform']
-  const salePlatform = salePlatformStr ? (platformMap[salePlatformStr] || 'OTHER') : null
+  // --- Parsear FECHAS ---
+  let purchaseDate: Date
+  if (dateStr && dateStr.trim()) {
+    // Formatos: '02 oct 2026', '2026-10-02', '02/10/2026', etc.
+    const parsed = new Date(dateStr)
+    purchaseDate = isNaN(parsed.getTime()) ? new Date() : parsed
+  } else {
+    purchaseDate = new Date() // Si no hay fecha, hoy
+  }
 
-  // Parse dates
-  const purchaseDate = row['Fecha compra'] || row['purchaseDate'] || row['Fecha'] 
-    ? new Date(row['Fecha compra'] || row['purchaseDate'] || row['Fecha']) 
-    : new Date()
-  const saleDate = row['Fecha venta'] || row['saleDate'] 
-    ? new Date(row['Fecha venta'] || row['saleDate']) 
-    : null
+  // --- Detectar LOTES en descripción ---
+  const articleLower = article.toLowerCase()
+  const isLot = articleLower.includes('lote') || articleLower.includes('pack') || 
+                articleLower.includes('paquete') || articleLower.includes('pack de') ||
+                articleLower.includes('conjunto') || articleLower.includes('+') ||
+                articleLower.includes('y ') // "consola y juego"
 
   return {
-    name: row['Producto'] || row['name'] || row['Artículo'] || '',
-    model: row['Modelo'] || row['model'] || row['Categoría / sistema'] || '',
-    variant: row['Variante'] || row['variant'] || null,
-    capacity: row['Capacidad'] || row['capacity'] || null,
-    edition: row['Edición'] || row['edition'] || null,
+    name: article,
+    model: category,
+    variant: null,
+    capacity: null,
+    edition: null,
     condition,
     purchasePrice,
     shippingCost,
@@ -406,9 +484,10 @@ function parseHistorialRow(row: Record<string, string>) {
     salePlatform,
     saleDate,
     saleFees,
-    notes: row['Notas'] || row['notes'] || '',
-    originalDescription: row['Artículo'] || row['Producto'] || '',
+    notes: `Página/ref: ${pageRef}${isLot ? ' | LOTE DETECTADO' : ''}`,
+    originalDescription: article,
     costKnown: true,
     costEstimated: false,
+    operationType: isPurchase ? 'PURCHASE' : (isSale ? 'SALE' : 'UNKNOWN'),
   }
 }

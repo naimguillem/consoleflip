@@ -41,20 +41,27 @@ export async function GET(request: NextRequest) {
 
     console.log('[Dashboard] Products:', products.length, 'Opportunities:', opportunities.length)
 
-    // Separar: Histórico (todas) vs Stock Actual (no vendidas/perdidas)
-    const soldProducts = products.filter(p => p.status === 'SOLD')
-    const currentStockProducts = products.filter(p => p.status !== 'SOLD' && p.status !== 'LOST')
+    // Separar: Histórico (isHistorical=true) vs Stock Actual (status IN_INVENTORY/LISTED)
+    const historicalProducts = products.filter(p => p.isHistorical === true)
+    const soldProducts = historicalProducts.filter(p => p.status === 'SOLD')
+    const currentStockProducts = products.filter(p => p.status === 'IN_INVENTORY' || p.status === 'LISTED')
     const listedProducts = products.filter(p => p.status === 'LISTED')
     const inInventoryProducts = products.filter(p => p.status === 'IN_INVENTORY')
 
-    // Métricas HISTÓRICO (todas las operaciones cerradas)
+    // Métricas HISTÓRICO (solo productos marcados como históricos)
     const totalProfitHistorical = soldProducts.reduce((sum, p) => sum + (p.profit || 0), 0)
-    const totalInvestedHistorical = products.reduce((sum, p) => sum + p.totalCost, 0)
+    const totalInvestedHistorical = historicalProducts.reduce((sum, p) => sum + p.totalCost, 0)
     const totalSalesHistorical = soldProducts.reduce((sum, p) => sum + (p.salePrice || 0), 0)
     const totalFeesHistorical = soldProducts.reduce((sum, p) => sum + (p.saleFees || 0), 0)
 
     // Métricas STOCK ACTUAL
-    const inventoryValue = currentStockProducts.reduce((sum, p) => sum + (p.salePrice || p.totalCost), 0)
+    // inventoryValue: precio de venta estimado si está en venta, sino coste total
+    const inventoryValue = currentStockProducts.reduce((sum, p) => {
+      if (p.status === 'LISTED' && p.salePrice) {
+        return sum + p.salePrice
+      }
+      return sum + p.totalCost
+    }, 0)
     const investedInStock = currentStockProducts.reduce((sum, p) => sum + p.totalCost, 0)
     const productsForSale = listedProducts.length
     const productsInInventory = inInventoryProducts.length
@@ -70,8 +77,8 @@ export async function GET(request: NextRequest) {
     const estimatedProfit = currentStockProducts
       .filter(p => p.salePrice && !p.costKnown)
       .reduce((sum, p) => sum + ((p.salePrice || 0) - p.totalCost), 0)
-    const unknownProfit = products
-      .filter(p => !p.costKnown && p.status !== 'SOLD')
+    const unknownProfit = currentStockProducts
+      .filter(p => !p.costKnown)
       .length
 
     // Monthly data for charts
@@ -82,7 +89,7 @@ export async function GET(request: NextRequest) {
         value: p.profit || 0,
       }))
 
-    const monthlyInvested = products.map(p => ({
+    const monthlyInvested = historicalProducts.map(p => ({
       date: new Date(p.purchaseDate),
       value: p.totalCost,
     }))
@@ -123,7 +130,7 @@ export async function GET(request: NextRequest) {
       }))
 
     return NextResponse.json({
-      // Histórico (todas las operaciones)
+      // Histórico (operaciones marcadas como históricas)
       historical: {
         totalProfit: totalProfitHistorical,
         totalInvested: totalInvestedHistorical,

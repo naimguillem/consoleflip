@@ -19,6 +19,7 @@ model User {
   opportunities Opportunity[]
   marketPrices  MarketPrice[]
   lots          Lot[]
+  operations    Operation[]
   valuationConfig ValuationConfig?
   csvImports    CsvImport[]
 }
@@ -31,25 +32,32 @@ model Product {
   capacity        String?
   edition         String?
   condition       Condition
-  purchasePrice   Float
-  shippingCost    Float     @default(0)
-  repairCost      Float     @default(0)
-  accessoriesCost Float     @default(0)
-  otherCosts      Float     @default(0)
-  totalCost       Float
+  // Costes en céntimos (enteros)
+  purchasePrice   Int
+  shippingCost    Int       @default(0)
+  repairCost      Int       @default(0)
+  accessoriesCost Int       @default(0)
+  otherCosts      Int       @default(0)
+  totalCost       Int
   purchaseDate    DateTime  @default(now())
   purchasePlatform Platform
   purchaseUrl     String?
   status          ProductStatus @default(IN_INVENTORY)
-  salePrice       Float?
+  // Venta en céntimos
+  salePrice       Int?
   salePlatform    Platform?
   saleDate        DateTime?
-  saleFees        Float     @default(0)
-  profit          Float?
+  saleFees        Int       @default(0)
+  profit          Int?
   daysToSell      Int?
   notes           String?
   photos          Json      @default("[]")
   isHistorical    Boolean   @default(false)
+  // Campos para histórico vs stock actual
+  costKnown       Boolean   @default(true)     // Si se conoce el coste exacto
+  costEstimated   Boolean   @default(false)    // Si el coste es estimado
+  originalDescription String?                  // Descripción original de importación
+  purchaseOperationId String?                  // Link a Operation de compra (si aplica)
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -58,29 +66,102 @@ model Product {
   lotId           String?
   lot             Lot?      @relation(fields: [lotId], references: [id], onDelete: SetNull)
   subRegion       String?
+  // Items de operación (ventas multi-artículo)
+  operationItems  OperationItem[]
+  // Items de lote
+  lotItems        LotItem[]
 
   @@index([userId])
   @@index([status])
   @@index([model, variant])
   @@index([isHistorical])
+  @@index([purchaseOperationId])
 }
 
 model Lot {
   id          String    @id @default(cuid())
   name        String
-  purchasePrice Float
+  purchasePrice Int
   purchaseDate DateTime @default(now())
   purchasePlatform Platform
   purchaseUrl  String?
   notes       String?
+  // Reparto de costes
+  costAllocationMethod String?  // MANUAL | PROPORTIONAL | EQUAL
+  totalCostAllocated Boolean @default(false)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
   userId      String
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   products    Product[]
+  lotItems    LotItem[]
 
   @@index([userId])
+}
+
+model LotItem {
+  id          String   @id @default(cuid())
+  lotId       String
+  lot         Lot      @relation(fields: [lotId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  // Si no hay productId, es un item genérico (descripción manual)
+  name        String
+  model       String?
+  variant     String?
+  condition   Condition?
+  allocatedCost Int?   // Coste asignado tras reparto
+  quantity    Int      @default(1)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([lotId])
+  @@index([productId])
+}
+
+model Operation {
+  id              String        @id @default(cuid())
+  type            OperationType // PURCHASE | SALE
+  platform        Platform
+  platformUrl     String?
+  totalAmount     Int           // En céntimos
+  totalFees       Int           @default(0)
+  shippingCost    Int           @default(0)
+  status          OperationStatus @default(COMPLETED)
+  date            DateTime      @default(now())
+  notes           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  userId          String
+  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items           OperationItem[]
+
+  @@index([userId])
+  @@index([type])
+  @@index([date])
+}
+
+model OperationItem {
+  id              String        @id @default(cuid())
+  operationId     String
+  operation       Operation     @relation(fields: [operationId], references: [id], onDelete: Cascade)
+  productId       String?
+  product         Product?      @relation(fields: [productId], references: [id], onDelete: SetNull)
+  // Si no hay productId, es item genérico (venta sin producto en BD)
+  name            String
+  model           String?
+  variant         String?
+  condition       Condition?
+  quantity        Int           @default(1)
+  unitPrice       Int           // Precio unitario en céntimos
+  allocatedCost   Int?          // Coste asignado (para compras)
+  notes           String?
+
+  @@index([operationId])
+  @@index([productId])
 }
 
 model Opportunity {
@@ -92,11 +173,11 @@ model Opportunity {
   edition             String?
   platform            Platform
   url                 String
-  listedPrice         Float
+  listedPrice         Int
   condition           Condition
-  estimatedMarketPrice Float?
-  maxRecommendedPrice Float?
-  potentialProfit     Float?
+  estimatedMarketPrice Int?
+  maxRecommendedPrice Int?
+  potentialProfit     Int?
   potentialMargin     Float?
   detectionDate       DateTime          @default(now())
   notes               String?
@@ -122,8 +203,8 @@ model MarketPrice {
   edition         String?
   condition       Condition
   platform        Platform
-  listedPrice     Float
-  soldPrice       Float?
+  listedPrice     Int
+  soldPrice       Int?
   sourceUrl       String?
   date            DateTime      @default(now())
   notes           String?
@@ -350,6 +431,18 @@ enum SyncStatus {
   COMPLETED_WITH_ERRORS
   FAILED
   CANCELLED
+}
+
+enum OperationType {
+  PURCHASE
+  SALE
+}
+
+enum OperationStatus {
+  COMPLETED
+  PENDING
+  CANCELLED
+  RETURNED
 }
 
 model ConsoleModel {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { lotSchema } from '@/lib/validations'
+import { lotSchema, lotItemSchema } from '@/lib/validations'
+import { allocateLotCosts } from '@/lib/calculations'
 
 async function getDemoUserId() {
   const demoUser = await prisma.user.findUnique({
@@ -13,7 +14,7 @@ async function getDemoUserId() {
   return demoUser.id
 }
 
-// GET /api/lots - List all lots
+// GET /api/lots - List all lots with items
 export async function GET(request: NextRequest) {
   try {
     const userId = await getDemoUserId()
@@ -22,6 +23,7 @@ export async function GET(request: NextRequest) {
       where: { userId },
       orderBy: { purchaseDate: 'desc' },
       include: {
+        lotItems: true,
         products: true,
       },
     })
@@ -33,22 +35,64 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/lots - Create new lot
+// POST /api/lots - Create new lot with items
 export async function POST(request: NextRequest) {
   try {
     const userId = await getDemoUserId()
     const body = await request.json()
 
-    const validated = lotSchema.parse(body)
+    const { items, ...lotData } = body
+    const validatedLot = lotSchema.parse(lotData)
+    const validatedItems = items ? z.array(lotItemSchema).parse(items) : []
 
+    // Create lot
     const lot = await prisma.lot.create({
       data: {
-        ...validated,
+        ...validatedLot,
         userId,
       },
     })
 
-    return NextResponse.json(lot, { status: 201 })
+    // Create lot items
+    const lotItems = []
+    for (const item of validatedItems) {
+      const lotItem = await prisma.lotItem.create({
+        data: {
+          lotId: lot.id,
+          ...item,
+        },
+      })
+      lotItems.push(lotItem)
+    }
+
+    // Auto-allocate costs if method specified and items have estimated values
+    if (validatedItems.length > 0 && validatedLot.costAllocationMethod) {
+      const allocation = allocateLotCosts(
+        validatedLot.purchasePrice,
+        validatedItems.map(item => ({
+          ...item,
+          estimatedValue: item.estimatedValue,
+          manualAllocation: item.manualAllocation,
+        })),
+        validatedLot.costAllocationMethod as any
+      )
+
+      // Update lot items with allocated costs
+      for (let i = 0; i < allocation.items.length; i++) {
+        await prisma.lotItem.update({
+          where: { id: lotItems[i].id },
+          data: { allocatedCost: allocation.items[i].allocatedCost },
+        })
+      }
+
+      // Update lot
+      await prisma.lot.update({
+        where: { id: lot.id },
+        data: { totalCostAllocated: allocation.remainingUnallocated === 0 },
+      })
+    }
+
+    return NextResponse.json({ lot, lotItems }, { status: 201 })
   } catch (error) {
     console.error('Error creating lot:', error)
     if (error instanceof Error && error.name === 'ZodError') {
@@ -57,3 +101,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Error al crear lote' }, { status: 500 })
   }
 }
+
+// Need to import z
+import { z } from 'zod'

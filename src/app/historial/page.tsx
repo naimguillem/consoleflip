@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { useState, useCallback, useMemo } from "react"
+import { useState, useCallback, useEffect, useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,8 +18,8 @@ import {
   TableCaption,
 } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
-import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
-import { formatCurrency, formatPercent } from "@/lib/calculations"
+import { Dialog, DialogTrigger, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
+import { formatCurrency, formatPercent, centsToEuros } from "@/lib/calculations"
 import { cn } from "@/lib/utils"
 import {
   Plus,
@@ -38,111 +38,169 @@ import {
   DollarSign,
   TrendingUp,
   TrendingDown,
+  Loader2,
+  FileText,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
-import { importCSV, exportCSV, emptyFormData, type ProductFormData } from "@/lib/csv"
-import { computeProductStats } from "@/lib/stats"
+import { productSchema, type ProductInput } from "@/lib/validations"
 
-type Tab = "all" | "completed" | "pending"
-type Platform = "EBAY" | "WALLAPOP" | "CEX" | "GAME" | "OTHER"
-type Status = "PENDING" | "COMPLETED" | "CANCELLED"
-
-const PLATFORMS: Platform[] = ["EBAY", "WALLAPOP", "CEX", "GAME", "OTHER"]
-const CONDITIONS = ["MINT", "EXCELLENT", "GOOD", "FAIR", "POOR", "FOR_PARTS", "SEALED", "CIB", "COMPLETE_NO_BOX", "CARTRIDGE_ONLY", "BOX_ONLY", "MANUAL_ONLY", "CASE_ONLY"]
-const REGIONS = ["PAL_ES", "PAL_UK", "PAL_FR", "PAL_DE", "PAL_IT", "PAL_NL", "PAL_EU_MULTI", "NTSC_U", "NTSC_J", "REGION_FREE", "UNKNOWN"]
-
-const HISTORIAL_STATUSES = [
-  { value: "PENDING", label: "Pendiente" },
-  { value: "COMPLETED", label: "Completada" },
-  { value: "CANCELLED", label: "Cancelada" },
+const PLATFORMS = [
+  { value: "VINTED", label: "Vinted" },
+  { value: "WALLAPOP", label: "Wallapop" },
+  { value: "EBAY", label: "eBay" },
+  { value: "FACEBOOK_MARKETPLACE", label: "Facebook Marketplace" },
+  { value: "CASH_CONVERTERS", label: "Cash Converters" },
+  { value: "GAME", label: "Game" },
+  { value: "CEC", label: "CEC" },
+  { value: "OTHER", label: "Otro" },
 ]
 
-function getPlatformLabel(p: Platform) {
-  const labels: Record<Platform, string> = { EBAY: "eBay", WALLAPOP: "Wallapop", CEX: "CEX", GAME: "Game", OTHER: "Otro" }
-  return labels[p]
-}
+const CONDITIONS = [
+  { value: "NEW", label: "Nuevo" },
+  { value: "LIKE_NEW", label: "Como nuevo" },
+  { value: "GOOD", label: "Bueno" },
+  { value: "FAIR", label: "Regular" },
+  { value: "POOR", label: "Malo" },
+  { value: "FOR_PARTS", label: "Para piezas" },
+]
 
-function getConditionLabel(c: string) {
-  const labels: Record<string, string> = {
-    MINT: "Mint", EXCELLENT: "Excellent", GOOD: "Good", FAIR: "Fair", POOR: "Poor",
-    FOR_PARTS: "Para piezas", SEALED: "Sellado", CIB: "CIB",
-    COMPLETE_NO_BOX: "Completo sin caja", CARTRIDGE_ONLY: "Solo cartucho",
-    BOX_ONLY: "Solo caja", MANUAL_ONLY: "Solo manual", CASE_ONLY: "Solo estuche",
-  }
-  return labels[c] || c
-}
+const STATUSES = [
+  { value: "IN_INVENTORY", label: "En Inventario" },
+  { value: "LISTED", label: "En Venta" },
+  { value: "SOLD", label: "Vendido" },
+  { value: "RETURNED", label: "Devuelto" },
+  { value: "LOST", label: "Perdido" },
+]
 
-function getRegionLabel(r: string) {
-  const labels: Record<string, string> = {
-    PAL_ES: "PAL España", PAL_UK: "PAL UK", PAL_FR: "PAL Francia", PAL_DE: "PAL Alemania",
-    PAL_IT: "PAL Italia", PAL_NL: "PAL Países Bajos", PAL_EU_MULTI: "PAL EU Multi",
-    NTSC_U: "NTSC-U", NTSC_J: "NTSC-J", REGION_FREE: "Region Free", UNKNOWN: "Desconocida",
-  }
-  return labels[r] || r
-}
-
-function getStatusBadge(status: Status) {
-  const variants: Record<Status, "default" | "success" | "warning" | "destructive" | "outline" | "secondary"> = {
-    COMPLETED: "success", PENDING: "warning", CANCELLED: "destructive",
-  }
-  const labels: Record<Status, string> = { COMPLETED: "Completada", PENDING: "Pendiente", CANCELLED: "Cancelada" }
-  return <Badge variant={variants[status]} className="text-xs">{labels[status]}</Badge>
-}
-
-interface Product {
+type Tab = "all" | "completed" | "pending"
+type Product = {
   id: string
   name: string
   model: string
   variant?: string
   capacity?: string
   edition?: string
-  platform: Platform
-  purchaseDate: string
+  condition: string
   purchasePrice: number
   shippingCost: number
-  fees: number
+  repairCost: number
+  accessoriesCost: number
+  otherCosts: number
   totalCost: number
+  purchaseDate: string
+  purchasePlatform: string
+  status: string
   salePrice?: number
+  salePlatform?: string
   saleDate?: string
-  saleFees?: number
-  shippingCostSale?: number
+  saleFees: number
   profit?: number
-  roi?: number
-  condition: string
-  region: string
-  status: Status
+  daysToSell?: number
   notes?: string
+  photos: string[]
+  lotId?: string
+  isHistorical: boolean
+  costKnown: boolean
+  costEstimated: boolean
+  originalDescription?: string
+  region?: string
   createdAt: string
   updatedAt: string
 }
 
+function getPlatformLabel(p: string) {
+  const found = PLATFORMS.find(pl => pl.value === p)
+  return found?.label || p
+}
+
+function getConditionLabel(c: string) {
+  const found = CONDITIONS.find(cd => cd.value === c)
+  return found?.label || c
+}
+
+function getStatusLabel(s: string) {
+  const found = STATUSES.find(st => st.value === s)
+  return found?.label || s
+}
+
+function getStatusBadge(status: string) {
+  const variants: Record<string, "default" | "success" | "warning" | "destructive" | "outline" | "secondary"> = {
+    SOLD: "success",
+    LISTED: "secondary",
+    IN_INVENTORY: "default",
+    RETURNED: "warning",
+    LOST: "destructive",
+  }
+  return <Badge variant={variants[status] || "default"} className="text-xs">{getStatusLabel(status)}</Badge>
+}
+
 export default function HistorialPage() {
-  const [products, setProducts] = useState<Product[]>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("consoleflip_products")
-      return saved ? JSON.parse(saved) : []
-    }
-    return []
-  })
+  const [products, setProducts] = useState<Product[]>([])
+  const [loading, setLoading] = useState(true)
   const [activeTab, setActiveTab] = useState<Tab>("all")
   const [search, setSearch] = useState("")
   const [filterStatus, setFilterStatus] = useState("")
-  const [filterPlatform, setFilterPlatform] = useState<Platform | "" | string>("")
+  const [filterPlatform, setFilterPlatform] = useState("")
   const [filterModel, setFilterModel] = useState("")
   const [sortBy, setSortBy] = useState<keyof Product>("purchaseDate")
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc")
   const [editingId, setEditingId] = useState<string | null>(null)
-  const [formData, setFormData] = useState<ProductFormData>(emptyFormData)
+  const [formData, setFormData] = useState<Partial<Product>>({})
   const [showForm, setShowForm] = useState(false)
-  const [importFile, setImportFile] = useState<File | null>(null)
   const [showImportDialog, setShowImportDialog] = useState(false)
+  const [importPreview, setImportPreview] = useState<any>(null)
+  const [importId, setImportId] = useState<string | null>(null)
+  const [importing, setImporting] = useState(false)
 
-  const saveProducts = useCallback((newProducts: Product[]) => {
-    setProducts(newProducts)
-    localStorage.setItem("consoleflip_products", JSON.stringify(newProducts))
-  }, [])
+  // Fetch products from API
+  const fetchProducts = useCallback(async () => {
+    setLoading(true)
+    try {
+      const params = new URLSearchParams()
+      if (activeTab !== "all") params.set("isHistorical", activeTab === "completed" ? "true" : "false")
+      const res = await fetch(`/api/historial?${params}`)
+      if (!res.ok) throw new Error("Error al cargar historial")
+      const data = await res.json()
+      setProducts(data)
+    } catch (err) {
+      console.error("Error fetching products:", err)
+    } finally {
+      setLoading(false)
+    }
+  }, [activeTab])
+
+  useEffect(() => {
+    fetchProducts()
+  }, [fetchProducts])
 
   const handleAdd = useCallback(() => {
-    setFormData(emptyFormData)
+    setFormData({
+      name: "",
+      model: "",
+      variant: "",
+      capacity: "",
+      edition: "",
+      condition: "GOOD",
+      purchasePrice: 0,
+      shippingCost: 0,
+      repairCost: 0,
+      accessoriesCost: 0,
+      otherCosts: 0,
+      purchasePlatform: "VINTED",
+      purchaseDate: new Date().toISOString().split("T")[0],
+      status: "IN_INVENTORY",
+      salePrice: undefined,
+      salePlatform: undefined,
+      saleDate: undefined,
+      saleFees: 0,
+      notes: "",
+      photos: [],
+      lotId: undefined,
+      isHistorical: true,
+      costKnown: true,
+      costEstimated: false,
+    })
     setEditingId(null)
     setShowForm(true)
   }, [])
@@ -154,117 +212,165 @@ export default function HistorialPage() {
       variant: product.variant || "",
       capacity: product.capacity || "",
       edition: product.edition || "",
-      platform: product.platform,
-      purchaseDate: product.purchaseDate,
-      purchasePrice: product.purchasePrice.toString(),
-      shippingCost: product.shippingCost.toString(),
-      fees: product.fees.toString(),
-      salePrice: product.salePrice?.toString() || "",
-      saleDate: product.saleDate || "",
-      saleFees: product.saleFees?.toString() || "",
-      shippingCostSale: product.shippingCostSale?.toString() || "",
       condition: product.condition,
-      region: product.region,
+      purchasePrice: product.purchasePrice / 100,
+      shippingCost: product.shippingCost / 100,
+      repairCost: product.repairCost / 100,
+      accessoriesCost: product.accessoriesCost / 100,
+      otherCosts: product.otherCosts / 100,
+      purchasePlatform: product.purchasePlatform,
+      purchaseDate: product.purchaseDate.split("T")[0],
       status: product.status,
+      salePrice: product.salePrice ? product.salePrice / 100 : undefined,
+      salePlatform: product.salePlatform || undefined,
+      saleDate: product.saleDate ? product.saleDate.split("T")[0] : undefined,
+      saleFees: product.saleFees / 100,
       notes: product.notes || "",
+      photos: product.photos,
+      lotId: product.lotId || undefined,
+      isHistorical: product.isHistorical,
+      costKnown: product.costKnown,
+      costEstimated: product.costEstimated,
     })
     setEditingId(product.id)
     setShowForm(true)
   }, [])
 
-  const handleSubmit = useCallback((e: React.FormEvent) => {
+  const handleSubmit = useCallback(async (e: React.FormEvent) => {
     e.preventDefault()
-    const totalCost = Number(formData.purchasePrice) + Number(formData.shippingCost) + Number(formData.fees)
-    let profit: number | undefined
-    let salePrice = formData.salePrice ? Number(formData.salePrice) : undefined
-    let saleFees = formData.saleFees ? Number(formData.saleFees) : 0
-    let shippingCostSale = formData.shippingCostSale ? Number(formData.shippingCostSale) : 0
-    if (salePrice) {
-      profit = salePrice - totalCost - saleFees - shippingCostSale
-    }
-    const newProduct: Product = {
-      id: editingId || crypto.randomUUID(),
-      name: formData.name,
-      model: formData.model,
-      variant: formData.variant || undefined,
-      capacity: formData.capacity || undefined,
-      edition: formData.edition || undefined,
-      platform: formData.platform as Platform,
-      purchaseDate: formData.purchaseDate,
-      purchasePrice: Number(formData.purchasePrice),
-      shippingCost: Number(formData.shippingCost),
-      fees: Number(formData.fees),
-      totalCost,
-      salePrice,
-      saleDate: formData.saleDate || undefined,
-      saleFees,
-      shippingCostSale,
-      profit,
-      roi: profit && totalCost > 0 ? (profit / totalCost) * 100 : undefined,
-      condition: formData.condition,
-      region: formData.region,
-      status: formData.status as Status,
-      notes: formData.notes || undefined,
-      createdAt: editingId ? products.find(p => p.id === editingId)?.createdAt || new Date().toISOString() : new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }
-    if (editingId) {
-      saveProducts(products.map(p => (p.id === editingId ? newProduct : p)))
-    } else {
-      saveProducts([newProduct, ...products])
-    }
-    setShowForm(false)
-    setEditingId(null)
-    setFormData(emptyFormData)
-  }, [editingId, formData, products, saveProducts])
+    try {
+      const url = editingId ? `/api/historial/${editingId}` : "/api/historial"
+      const method = editingId ? "PUT" : "POST"
+      
+      // Convert form data to cents
+      const data = {
+        ...formData,
+        purchasePrice: Math.round(Number(formData.purchasePrice) * 100),
+        shippingCost: Math.round(Number(formData.shippingCost) * 100),
+        repairCost: Math.round(Number(formData.repairCost) * 100),
+        accessoriesCost: Math.round(Number(formData.accessoriesCost) * 100),
+        otherCosts: Math.round(Number(formData.otherCosts) * 100),
+        salePrice: formData.salePrice ? Math.round(Number(formData.salePrice) * 100) : null,
+        saleFees: Math.round(Number(formData.saleFees) * 100),
+      }
 
-  const handleDelete = useCallback((id: string) => {
-    if (confirm("Eliminar esta operación?")) {
-      saveProducts(products.filter(p => p.id !== id))
-    }
-  }, [products, saveProducts])
+      const res = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      })
 
-  const handleView = useCallback((product: Product) => {
-    setFormData({
-      name: product.name,
-      model: product.model,
-      variant: product.variant || "",
-      capacity: product.capacity || "",
-      edition: product.edition || "",
-      platform: product.platform,
-      purchaseDate: product.purchaseDate,
-      purchasePrice: product.purchasePrice.toString(),
-      shippingCost: product.shippingCost.toString(),
-      fees: product.fees.toString(),
-      salePrice: product.salePrice?.toString() || "",
-      saleDate: product.saleDate || "",
-      saleFees: product.saleFees?.toString() || "",
-      shippingCostSale: product.shippingCostSale?.toString() || "",
-      condition: product.condition,
-      region: product.region,
-      status: product.status,
-      notes: product.notes || "",
-    })
-    setEditingId(product.id)
-    setShowForm(true)
+      if (!res.ok) throw new Error("Error al guardar")
+      
+      setShowForm(false)
+      setEditingId(null)
+      fetchProducts()
+    } catch (err) {
+      alert("Error: " + (err instanceof Error ? err.message : "Error desconocido"))
+    }
+  }, [editingId, formData, fetchProducts])
+
+  const handleDelete = useCallback(async (id: string) => {
+    if (!confirm("¿Eliminar esta operación?")) return
+    try {
+      const res = await fetch(`/api/historial/${id}`, { method: "DELETE" })
+      if (!res.ok) throw new Error("Error al eliminar")
+      fetchProducts()
+    } catch (err) {
+      alert("Error: " + (err instanceof Error ? err.message : "Error desconocido"))
+    }
+  }, [fetchProducts])
+
+  const handleImport = useCallback(async (file: File) => {
+    setImporting(true)
+    try {
+      const formData = new FormData()
+      formData.append("file", file)
+      
+      // Paso 1: Preview
+      const previewRes = await fetch("/api/historial", {
+        method: "PUT",
+        body: formData,
+      })
+      const previewData = await previewRes.json()
+      
+      if (previewData.preview) {
+        setImportPreview(previewData)
+        setImportId(previewData.importId)
+      }
+    } catch (err) {
+      alert("Error en vista previa: " + (err instanceof Error ? err.message : "Error desconocido"))
+    } finally {
+      setImporting(false)
+    }
   }, [])
 
-  const handleImport = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+  const handleConfirmImport = useCallback(async () => {
+    if (!importId) return
+    setImporting(true)
     try {
-      const imported = await importCSV(file)
-      saveProducts([...imported, ...products])
-      setImportFile(null)
-      setShowImportDialog(false)
-      e.target.value = ""
+      const formData = new FormData()
+      formData.append("confirm", "true")
+      formData.append("importId", importId)
+      
+      const res = await fetch("/api/historial", {
+        method: "PUT",
+        body: formData,
+      })
+      const data = await res.json()
+      
+      if (data.imported > 0) {
+        setImportPreview(null)
+        setImportId(null)
+        setShowImportDialog(false)
+        fetchProducts()
+        alert(`Importadas ${data.imported} operaciones${data.errors > 0 ? ` (${data.errors} errores)` : ""}`)
+      }
     } catch (err) {
-      alert("Error importando: " + (err instanceof Error ? err.message : "Error desconocido"))
+      alert("Error al importar: " + (err instanceof Error ? err.message : "Error desconocido"))
+    } finally {
+      setImporting(false)
     }
-  }, [products, saveProducts])
+  }, [importId, fetchProducts])
 
   const handleExport = useCallback(() => {
-    exportCSV(products)
+    // Convert products to CSV format
+    const csvData = products.map(p => ({
+      id: p.id,
+      name: p.name,
+      model: p.model,
+      variant: p.variant || "",
+      capacity: p.capacity || "",
+      edition: p.edition || "",
+      platform: p.purchasePlatform,
+      purchaseDate: p.purchaseDate.split("T")[0],
+      purchasePrice: centsToEuros(p.purchasePrice),
+      shippingCost: centsToEuros(p.shippingCost),
+      repairCost: centsToEuros(p.repairCost),
+      accessoriesCost: centsToEuros(p.accessoriesCost),
+      otherCosts: centsToEuros(p.otherCosts),
+      totalCost: centsToEuros(p.totalCost),
+      salePrice: p.salePrice ? centsToEuros(p.salePrice) : "",
+      saleDate: p.saleDate ? p.saleDate.split("T")[0] : "",
+      saleFees: centsToEuros(p.saleFees),
+      profit: p.profit !== null && p.profit !== undefined ? centsToEuros(p.profit) : "",
+      condition: p.condition,
+      region: p.region || "",
+      status: p.status,
+      notes: p.notes || "",
+      createdAt: p.createdAt,
+      updatedAt: p.updatedAt,
+    }))
+    
+    const headers = Object.keys(csvData[0] || {}).join(",")
+    const rows = csvData.map(row => Object.values(row).map(v => `"${v}"`).join(",")).join("\n")
+    const csv = headers + "\n" + rows
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" })
+    const link = document.createElement("a")
+    link.href = URL.createObjectURL(blob)
+    link.download = `consoleflip-historial-${new Date().toISOString().split("T")[0]}.csv`
+    link.click()
+    URL.revokeObjectURL(link.href)
   }, [products])
 
   const filteredProducts = useMemo(() => {
@@ -279,7 +385,7 @@ export default function HistorialPage() {
       )
     }
     if (filterStatus) result = result.filter(p => p.status === filterStatus)
-    if (filterPlatform) result = result.filter(p => p.platform === filterPlatform)
+    if (filterPlatform) result = result.filter(p => p.purchasePlatform === filterPlatform)
     if (filterModel) {
       const q = filterModel.toLowerCase()
       result = result.filter(p => p.model.toLowerCase().includes(q))
@@ -295,18 +401,24 @@ export default function HistorialPage() {
     return result
   }, [products, search, filterStatus, filterPlatform, filterModel, sortBy, sortDir])
 
-  const completedProducts = products.filter(p => p.status === "COMPLETED")
-  const pendingProducts = products.filter(p => p.status === "PENDING")
+  const completedProducts = products.filter(p => p.status === "SOLD")
+  const pendingProducts = products.filter(p => p.status !== "SOLD" && p.status !== "LOST")
   const pendingCount = pendingProducts.length
-  const pendingValue = pendingProducts.reduce((sum, p) => sum + (p.purchasePrice + p.shippingCost + p.fees), 0)
+  const pendingValue = pendingProducts.reduce((sum, p) => sum + p.totalCost, 0)
 
   const tableRows = useMemo(() => {
     return filteredProducts.map(product => {
-      const margin = product.profit && product.totalCost > 0
-        ? (product.profit / product.totalCost) * 100
-        : product.salePrice && product.totalCost > 0
-        ? ((product.salePrice - product.totalCost - (product.saleFees || 0)) / product.totalCost) * 100
+      const totalCost = product.totalCost
+      const salePrice = product.salePrice
+      const profit = product.profit
+      const saleFees = product.saleFees
+      
+      const margin = profit !== null && profit !== undefined && totalCost > 0
+        ? (profit / totalCost) * 100
+        : salePrice && totalCost > 0
+        ? ((salePrice - totalCost - saleFees) / totalCost) * 100
         : 0
+
       return (
         <TableRow key={product.id}>
           <TableCell className="text-sm text-muted-foreground">
@@ -321,29 +433,35 @@ export default function HistorialPage() {
                 {product.edition && `• ${product.edition}`}
               </p>
               <Badge variant="outline">{getConditionLabel(product.condition)}</Badge>
-              <Badge variant="outline">{getRegionLabel(product.region)}</Badge>
+              {product.costKnown ? (
+                <Badge variant="secondary" className="ml-1">Coste conocido</Badge>
+              ) : product.costEstimated ? (
+                <Badge variant="warning" className="ml-1">Coste estimado</Badge>
+              ) : (
+                <Badge variant="destructive" className="ml-1">Coste desconocido</Badge>
+              )}
             </div>
           </TableCell>
           <TableCell>
-            <Badge variant="outline">{getPlatformLabel(product.platform)}</Badge>
+            <Badge variant="outline">{getPlatformLabel(product.purchasePlatform)}</Badge>
           </TableCell>
-          <TableCell className="text-right font-mono">{formatCurrency(product.totalCost)}</TableCell>
+          <TableCell className="text-right font-mono">{formatCurrency(totalCost)}</TableCell>
           <TableCell className="text-right font-mono">
-            {product.salePrice ? formatCurrency(product.salePrice) : "-"}
+            {salePrice ? formatCurrency(salePrice) : "-"}
           </TableCell>
           <TableCell className="text-right font-mono font-medium">
-            {product.profit !== null && product.profit !== undefined
-              ? formatCurrency(product.profit)
-              : product.salePrice
-              ? formatCurrency(product.salePrice - product.totalCost - (product.saleFees || 0))
+            {profit !== null && profit !== undefined
+              ? formatCurrency(profit)
+              : salePrice
+              ? formatCurrency(salePrice - totalCost - saleFees)
               : "-"}
-            {product.profit !== null && product.profit !== undefined && product.profit < 0 && " (Pérdida)"}
+            {profit !== null && profit !== undefined && profit < 0 && " (Pérdida)"}
           </TableCell>
           <TableCell className="text-right font-mono">
-            {product.profit !== null && product.profit !== undefined && product.totalCost > 0
-              ? formatPercent((product.profit / product.totalCost) * 100)
-              : product.salePrice && product.totalCost > 0
-              ? formatPercent(((product.salePrice - product.totalCost - (product.saleFees || 0)) / product.totalCost) * 100)
+            {profit !== null && profit !== undefined && totalCost > 0
+              ? formatPercent((profit / totalCost) * 100)
+              : salePrice && totalCost > 0
+              ? formatPercent(((salePrice - totalCost - saleFees) / totalCost) * 100)
               : "-"}
           </TableCell>
           <TableCell>{getStatusBadge(product.status)}</TableCell>
@@ -352,13 +470,10 @@ export default function HistorialPage() {
           </TableCell>
           <TableCell className="text-right">
             <div className="flex items-center justify-end gap-2">
-              <Button variant="ghost" size="icon" onClick={() => handleView(product)}>
+              <Button variant="ghost" size="icon" onClick={() => handleEdit(product)} title="Ver/Editar">
                 <Eye className="h-4 w-4" />
               </Button>
-              <Button variant="ghost" size="icon" onClick={() => handleEdit(product)}>
-                <Edit className="h-4 w-4" />
-              </Button>
-              <Button variant="ghost" size="icon" onClick={() => handleDelete(product.id)}>
+              <Button variant="ghost" size="icon" onClick={() => handleDelete(product.id)} title="Eliminar">
                 <Trash2 className="h-4 w-4 text-destructive" />
               </Button>
             </div>
@@ -366,9 +481,38 @@ export default function HistorialPage() {
         </TableRow>
       )
     })
-  }, [filteredProducts, handleView, handleEdit, handleDelete])
+  }, [filteredProducts, handleEdit, handleDelete])
 
-  const stats = useMemo(() => computeProductStats(products), [products])
+  const stats = useMemo(() => {
+    const sold = products.filter(p => p.status === "SOLD")
+    const totalInvested = products.reduce((sum, p) => sum + p.totalCost, 0)
+    const totalSales = sold.reduce((sum, p) => sum + (p.salePrice || 0), 0)
+    const netProfit = sold.reduce((sum, p) => sum + (p.profit || 0), 0)
+    const rois = sold.filter(p => p.profit !== undefined && p.totalCost > 0).map(p => (p.profit! / p.totalCost) * 100)
+    const avgROI = rois.length > 0 ? rois.reduce((a, b) => a + b, 0) / rois.length : 0
+    return { count: products.length, totalInvested, totalSales, netProfit, avgROI }
+  }, [products])
+
+  if (loading) {
+    return (
+      <div className="space-y-6 animate-fade-in">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Historial de Operaciones</h1>
+            <p className="text-muted-foreground">Gestiona tus compras y ventas de retro</p>
+          </div>
+          <div className="flex gap-2">
+            <Button disabled><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Cargando...</Button>
+          </div>
+        </div>
+        <div className="grid gap-4 md:grid-cols-4">
+          {[1,2,3,4].map(i => (
+            <Card key={i}><CardContent className="pt-6"><Skeleton className="h-4 w-24" /><Skeleton className="h-8 w-3/4 mt-2" /></CardContent></Card>
+          ))}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6">
@@ -379,13 +523,13 @@ export default function HistorialPage() {
           <p className="text-muted-foreground">Gestiona tus compras y ventas de retro</p>
         </div>
         <div className="flex gap-2">
-          <Button variant="outline" onClick={handleExport}>
+          <Button variant="outline" onClick={handleExport} disabled={products.length === 0}>
             <Download className="h-4 w-4 mr-2" />
             Exportar CSV
           </Button>
           <Button variant="outline" onClick={() => setShowImportDialog(true)}>
             <Upload className="h-4 w-4 mr-2" />
-            Importar CSV
+            Importar CSV/Excel
           </Button>
           <Button onClick={handleAdd}>
             <Plus className="h-4 w-4 mr-2" />
@@ -401,17 +545,17 @@ export default function HistorialPage() {
         <StatCard title="Beneficio neto" value={formatCurrency(stats.netProfit)} icon={stats.netProfit >= 0 ? TrendingUp : TrendingDown} color={stats.netProfit >= 0 ? "green" : "red"} />
         <StatCard title="ROI medio" value={stats.avgROI >= 0 ? `+${stats.avgROI.toFixed(1)}%` : `${stats.avgROI.toFixed(1)}%`} icon={BarChart2} color="purple" />
         <StatCard title="Operaciones" value={stats.count} icon={Package} color="blue" />
-        <StatCard title="Completadas" value={completedProducts.length} icon={CheckCircle} color="green" />
-        <StatCard title="Pendientes" value={pendingCount} icon={AlertTriangle} color="yellow" />
-        <StatCard title="Valor Pendiente" value={formatCurrency(pendingValue)} icon={CheckCircle} color="cyan" />
+        <StatCard title="Vendidas" value={completedProducts.length} icon={CheckCircle} color="green" />
+        <StatCard title="En stock" value={pendingCount} icon={AlertTriangle} color="yellow" />
+        <StatCard title="Valor en stock" value={formatCurrency(pendingValue)} icon={CheckCircle} color="cyan" />
       </div>
 
       {/* Tabs */}
-      <Tabs value={activeTab} onValueChange={(v: string) => setActiveTab(v as 'completed' | 'pending' | 'all')} className="space-y-4">
+      <Tabs value={activeTab} onValueChange={(v: string) => setActiveTab(v as Tab)} className="space-y-4">
         <TabsList>
           <TabsTrigger value="all">Todas ({products.length})</TabsTrigger>
-          <TabsTrigger value="completed">Completadas ({completedProducts.length})</TabsTrigger>
-          <TabsTrigger value="pending">Pendientes ({pendingProducts.length})</TabsTrigger>
+          <TabsTrigger value="completed">Histórico vendidas ({completedProducts.length})</TabsTrigger>
+          <TabsTrigger value="pending">Stock actual ({pendingProducts.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value="all">
@@ -439,20 +583,20 @@ export default function HistorialPage() {
                       <SelectTrigger id="status"><SelectValue placeholder="Todos" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="">Todos</SelectItem>
-                        {HISTORIAL_STATUSES.map((s) => (
+                        {STATUSES.map((s) => (
                           <SelectItem key={s.value} value={s.value}>{s.label}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
                   </div>
                   <div>
-                    <Label htmlFor="platform">Plataforma</Label>
+                    <Label htmlFor="platform">Plataforma compra</Label>
                     <Select value={filterPlatform} onValueChange={setFilterPlatform}>
                       <SelectTrigger id="platform"><SelectValue placeholder="Todas" /></SelectTrigger>
                       <SelectContent>
                         <SelectItem value="">Todas</SelectItem>
                         {PLATFORMS.map((p) => (
-                          <SelectItem key={p} value={p}>{getPlatformLabel(p)}</SelectItem>
+                          <SelectItem key={p.value} value={p.value}>{p.label}</SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -485,7 +629,7 @@ export default function HistorialPage() {
                       <Package className="h-12 w-12 mx-auto mb-4 text-muted-foreground/50" />
                       <p className="text-lg font-medium mb-2">Todavía no tienes operaciones registradas</p>
                       <p className="mb-4">Empieza añadiendo tu primera operación</p>
-                      <Button onClick={() => { setFormData(emptyFormData); setEditingId(null); setShowForm(true); }}>
+                      <Button onClick={handleAdd}>
                         <Plus className="h-4 w-4 mr-2" />
                         Nueva operación
                       </Button>
@@ -524,7 +668,7 @@ export default function HistorialPage() {
         <TabsContent value="completed">
           <Card>
             <CardContent className="pt-6 text-center py-8">
-              <p className="text-muted-foreground">Selecciona la pestaña "Todas" o "Pendientes" para ver las operaciones</p>
+              <p className="text-muted-foreground">Selecciona la pestaña "Todas" o "Stock actual" para ver las operaciones</p>
             </CardContent>
           </Card>
         </TabsContent>
@@ -532,7 +676,7 @@ export default function HistorialPage() {
         <TabsContent value="pending">
           <Card>
             <CardContent className="pt-6 text-center py-8">
-              <p className="text-muted-foreground">Selecciona la pestaña "Todas" o "Completadas" para ver las operaciones</p>
+              <p className="text-muted-foreground">Selecciona la pestaña "Todas" o "Histórico vendidas" para ver las operaciones</p>
             </CardContent>
           </Card>
         </TabsContent>
@@ -565,4 +709,9 @@ function StatCard({ title, value, icon: Icon, color }: { title: string; value: s
       </CardContent>
     </Card>
   )
+}
+
+// Skeleton component
+function Skeleton({ className }: { className?: string }) {
+  return <div className={cn("animate-pulse bg-muted rounded", className)} />
 }

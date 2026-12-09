@@ -1,2 +1,0 @@
-provider = "postgresql"
-migration_name = "20261208_postgresql_init"

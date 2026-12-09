@@ -41,19 +41,38 @@ export async function GET(request: NextRequest) {
 
     console.log('[Dashboard] Products:', products.length, 'Opportunities:', opportunities.length)
 
-    // Calculate metrics
+    // Separar: Histórico (todas) vs Stock Actual (no vendidas/perdidas)
     const soldProducts = products.filter(p => p.status === 'SOLD')
-    const inventoryProducts = products.filter(p => p.status !== 'SOLD' && p.status !== 'LOST')
+    const currentStockProducts = products.filter(p => p.status !== 'SOLD' && p.status !== 'LOST')
     const listedProducts = products.filter(p => p.status === 'LISTED')
+    const inInventoryProducts = products.filter(p => p.status === 'IN_INVENTORY')
 
-    const totalProfit = soldProducts.reduce((sum, p) => sum + (p.profit || 0), 0)
-    const investedCapital = products.reduce((sum, p) => sum + p.totalCost, 0)
-    const inventoryValue = inventoryProducts.reduce((sum, p) => sum + (p.salePrice || p.totalCost), 0)
+    // Métricas HISTÓRICO (todas las operaciones cerradas)
+    const totalProfitHistorical = soldProducts.reduce((sum, p) => sum + (p.profit || 0), 0)
+    const totalInvestedHistorical = products.reduce((sum, p) => sum + p.totalCost, 0)
+    const totalSalesHistorical = soldProducts.reduce((sum, p) => sum + (p.salePrice || 0), 0)
+    const totalFeesHistorical = soldProducts.reduce((sum, p) => sum + (p.saleFees || 0), 0)
+
+    // Métricas STOCK ACTUAL
+    const inventoryValue = currentStockProducts.reduce((sum, p) => sum + (p.salePrice || p.totalCost), 0)
+    const investedInStock = currentStockProducts.reduce((sum, p) => sum + p.totalCost, 0)
     const productsForSale = listedProducts.length
+    const productsInInventory = inInventoryProducts.length
     const productsSold = soldProducts.length
-    const avgProfitPerOp = productsSold > 0 ? totalProfit / productsSold : 0
-    const profitability = investedCapital > 0 ? (totalProfit / investedCapital) * 100 : 0
+    const avgProfitPerOp = productsSold > 0 ? totalProfitHistorical / productsSold : 0
+    const profitability = totalInvestedHistorical > 0 ? (totalProfitHistorical / totalInvestedHistorical) * 100 : 0
     const savedOpportunities = opportunities.filter(o => o.status === 'PENDING' || o.status === 'CONTACTING').length
+
+    // Beneficio confirmado vs estimado vs desconocido
+    const confirmedProfit = soldProducts
+      .filter(p => p.costKnown && p.profit !== null)
+      .reduce((sum, p) => sum + (p.profit || 0), 0)
+    const estimatedProfit = currentStockProducts
+      .filter(p => p.salePrice && !p.costKnown)
+      .reduce((sum, p) => sum + ((p.salePrice || 0) - p.totalCost), 0)
+    const unknownProfit = products
+      .filter(p => !p.costKnown && p.status !== 'SOLD')
+      .length
 
     // Monthly data for charts
     const monthlyProfit = soldProducts
@@ -68,26 +87,68 @@ export async function GET(request: NextRequest) {
       value: p.totalCost,
     }))
 
+    const monthlySales = soldProducts
+      .filter(p => p.saleDate)
+      .map(p => ({
+        date: new Date(p.saleDate!),
+        value: p.salePrice || 0,
+      }))
+
     const profitByMonth = groupByMonth(monthlyProfit, monthsBack)
     const investedByMonth = groupByMonth(monthlyInvested, monthsBack)
+    const salesByMonth = groupByMonth(monthlySales, monthsBack)
 
     // Combine monthly data
     const monthlyData = profitByMonth.map(p => ({
       month: p.month,
       profit: p.value,
       invested: investedByMonth.find(i => i.month === p.month)?.value || 0,
+      sales: salesByMonth.find(s => s.month === p.month)?.value || 0,
     }))
 
+    // Recent products for activity feed
+    const recentProducts = [...products]
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+      .slice(0, 10)
+      .map(p => ({
+        id: p.id,
+        name: p.name,
+        model: p.model,
+        status: p.status,
+        profit: p.profit,
+        saleDate: p.saleDate,
+        purchaseDate: p.purchaseDate,
+        isHistorical: p.isHistorical,
+        costKnown: p.costKnown,
+      }))
+
     return NextResponse.json({
-      totalProfit,
-      investedCapital,
-      inventoryValue,
-      productsForSale,
-      productsSold,
-      avgProfitPerOp,
-      profitability,
+      // Histórico (todas las operaciones)
+      historical: {
+        totalProfit: totalProfitHistorical,
+        totalInvested: totalInvestedHistorical,
+        totalSales: totalSalesHistorical,
+        totalFees: totalFeesHistorical,
+        productsSold,
+        avgProfitPerOp,
+        profitability,
+      },
+      // Stock actual
+      currentStock: {
+        inventoryValue,
+        investedInStock,
+        productsForSale,
+        productsInInventory,
+        confirmedProfit,
+        estimatedProfit,
+        unknownProfitCount: unknownProfit,
+      },
+      // Oportunidades
       savedOpportunities,
+      // Gráficos
       monthlyData,
+      // Actividad reciente
+      recentProducts,
       recentOpportunities: opportunities.slice(0, 5),
     })
   } catch (error) {

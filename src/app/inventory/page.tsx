@@ -1,7 +1,7 @@
 'use client'
 
 import * as React from 'react'
-import { useState } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -11,7 +11,7 @@ import { Badge } from '@/components/ui/badge'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from '@/components/ui/dialog'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { formatCurrency, formatPercent } from '@/lib/calculations'
+import { formatCurrency, centsToEuros, formatPercent } from '@/lib/calculations'
 import { cn } from '@/lib/utils'
 import {
   Plus,
@@ -23,6 +23,9 @@ import {
   Download,
   Package,
   PackagePlus,
+  Loader2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react'
 
 const CONDITIONS = [
@@ -53,92 +56,58 @@ const STATUSES = [
   { value: 'LOST', label: 'Perdido' },
 ]
 
-// Demo data
-const demoProducts = [
-  {
-    id: '1',
-    name: 'Nintendo Switch OLED',
-    model: 'Switch',
-    variant: 'OLED',
-    capacity: '64GB',
-    edition: 'Blanca',
-    condition: 'GOOD' as const,
-    purchasePrice: 180,
-    shippingCost: 8,
-    repairCost: 15,
-    accessoriesCost: 25,
-    otherCosts: 0,
-    totalCost: 228,
-    purchaseDate: '2025-11-15',
-    purchasePlatform: 'VINTED' as const,
-    status: 'SOLD' as const,
-    salePrice: 320,
-    salePlatform: 'WALLAPOP' as const,
-    saleDate: '2025-12-20',
-    saleFees: 0,
-    profit: 92,
-    daysToSell: 35,
-    notes: 'Comprado a particular. Reparación de joystick.',
-    photos: [],
-    lotId: null,
-  },
-  {
-    id: '2',
-    name: 'PlayStation 5 Digital',
-    model: 'PS5',
-    variant: 'Digital',
-    capacity: '825GB',
-    edition: '',
-    condition: 'LIKE_NEW' as const,
-    purchasePrice: 350,
-    shippingCost: 12,
-    repairCost: 0,
-    accessoriesCost: 0,
-    otherCosts: 0,
-    totalCost: 362,
-    purchaseDate: '2025-12-01',
-    purchasePlatform: 'WALLAPOP' as const,
-    status: 'LISTED' as const,
-    salePrice: 450,
-    salePlatform: 'VINTED' as const,
-    saleDate: null,
-    saleFees: 22.5,
-    profit: null,
-    daysToSell: null,
-    notes: 'En venta en Vinted. 12 visitas en 3 días.',
-    photos: [],
-    lotId: null,
-  },
-  {
-    id: '3',
-    name: 'Game Boy Advance SP AGS-101',
-    model: 'GBA',
-    variant: 'SP',
-    edition: 'AGS-101',
-    capacity: '',
-    condition: 'FAIR' as const,
-    purchasePrice: 65,
-    shippingCost: 5,
-    repairCost: 20,
-    accessoriesCost: 10,
-    otherCosts: 0,
-    totalCost: 100,
-    purchaseDate: '2025-10-20',
-    purchasePlatform: 'EBAY' as const,
-    status: 'IN_INVENTORY' as const,
-    salePrice: null,
-    salePlatform: null,
-    saleDate: null,
-    saleFees: 0,
-    profit: null,
-    daysToSell: null,
-    notes: 'Pendiente de reparar pantalla y carcasa.',
-    photos: [],
-    lotId: null,
-  },
-]
+type Product = {
+  id: string
+  name: string
+  model: string
+  variant?: string
+  capacity?: string
+  edition?: string
+  condition: string
+  purchasePrice: number
+  shippingCost: number
+  repairCost: number
+  accessoriesCost: number
+  otherCosts: number
+  totalCost: number
+  purchaseDate: string
+  purchasePlatform: string
+  status: string
+  salePrice?: number
+  salePlatform?: string
+  saleDate?: string
+  saleFees: number
+  profit?: number
+  daysToSell?: number
+  notes?: string
+  photos: string[]
+  lotId?: string
+  isHistorical: boolean
+  costKnown: boolean
+  costEstimated: boolean
+}
 
-type Product = typeof demoProducts[0]
+type Lot = {
+  id: string
+  name: string
+  purchasePrice: number
+  purchaseDate: string
+  purchasePlatform: string
+  purchaseUrl?: string
+  notes?: string
+  costAllocationMethod?: string
+  totalCostAllocated: boolean
+  lotItems: Array<{
+    id: string
+    name: string
+    model?: string
+    variant?: string
+    condition?: string
+    quantity: number
+    allocatedCost?: number
+  }>
+  products: Product[]
+}
 
 function getStatusBadge(status: string) {
   const variants: Record<string, 'default' | 'secondary' | 'destructive' | 'outline' | 'success' | 'warning'> = {
@@ -166,16 +135,47 @@ export default function InventoryPage() {
   const [activeTab, setActiveTab] = useState<'products' | 'lots'>('products')
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editForm, setEditForm] = useState<Partial<Product>>({})
+  const [products, setProducts] = useState<Product[]>([])
+  const [lots, setLots] = useState<Lot[]>([])
+  const [loading, setLoading] = useState(true)
 
-  const filteredProducts = demoProducts
-    .filter((p) => {
-      if (search && !p.name.toLowerCase().includes(search.toLowerCase()) && !p.model.toLowerCase().includes(search.toLowerCase())) {
-        return false
-      }
-      if (filterStatus && p.status !== filterStatus) return false
-      if (filterPlatform && p.purchasePlatform !== filterPlatform) return false
-      return true
-    })
+  // Fetch data
+  const fetchData = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [productsRes, lotsRes] = await Promise.all([
+        fetch('/api/products'),
+        fetch('/api/lots'),
+      ])
+      const [productsData, lotsData] = await Promise.all([
+        productsRes.json(),
+        lotsRes.json(),
+      ])
+      setProducts(productsData)
+      setLots(lotsData)
+    } catch (err) {
+      console.error('Error fetching inventory:', err)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    fetchData()
+  }, [fetchData])
+
+  const filteredProducts = useMemo(() => {
+    return products
+      .filter((p) => {
+        if (search && !p.name.toLowerCase().includes(search.toLowerCase()) && !p.model.toLowerCase().includes(search.toLowerCase())) {
+          return false
+        }
+        if (filterStatus && p.status !== filterStatus) return false
+        if (filterPlatform && p.purchasePlatform !== filterPlatform) return false
+        return true
+      })
+      .sort((a, b) => new Date(b.purchaseDate).getTime() - new Date(a.purchaseDate).getTime())
+  }, [products, search, filterStatus, filterPlatform])
 
   const totalInvested = filteredProducts.reduce((sum, p) => sum + p.totalCost, 0)
   const totalProfit = filteredProducts.filter(p => p.status === 'SOLD').reduce((sum, p) => sum + (p.profit || 0), 0)
@@ -186,14 +186,60 @@ export default function InventoryPage() {
     setEditingId(product.id)
   }
 
-  const handleSave = () => {
-    setEditingId(null)
+  const handleSave = async () => {
+    if (!editingId) return
+    try {
+      const data = {
+        ...editForm,
+        purchasePrice: Math.round(Number(editForm.purchasePrice) * 100),
+        shippingCost: Math.round(Number(editForm.shippingCost) * 100),
+        repairCost: Math.round(Number(editForm.repairCost) * 100),
+        accessoriesCost: Math.round(Number(editForm.accessoriesCost) * 100),
+        otherCosts: Math.round(Number(editForm.otherCosts) * 100),
+        salePrice: editForm.salePrice ? Math.round(Number(editForm.salePrice) * 100) : null,
+        saleFees: Math.round(Number(editForm.saleFees) * 100),
+      }
+      const res = await fetch(`/api/products/${editingId}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (!res.ok) throw new Error('Error al guardar')
+      fetchData()
+      setEditingId(null)
+    } catch (err) {
+      alert('Error: ' + (err instanceof Error ? err.message : 'Error desconocido'))
+    }
   }
 
-  const handleDelete = (id: string) => {
-    if (confirm('¿Eliminar este producto?')) {
-      // In real app, delete from API
+  const handleDelete = async (id: string) => {
+    if (!confirm('¿Eliminar este producto?')) return
+    try {
+      const res = await fetch(`/api/products/${id}`, { method: 'DELETE' })
+      if (!res.ok) throw new Error('Error al eliminar')
+      fetchData()
+    } catch (err) {
+      alert('Error: ' + (err instanceof Error ? err.message : 'Error desconocido'))
     }
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-6 animate-fade-in">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Inventario y Operaciones</h1>
+            <p className="text-muted-foreground">Registra tus compras, ventas y lotes</p>
+          </div>
+          <Button disabled><Loader2 className="h-4 w-4 mr-2 animate-spin" /> Cargando...</Button>
+        </div>
+        <div className="grid gap-4 md:grid-cols-3">
+          {[1,2,3].map(i => (
+            <Card key={i}><CardContent className="pt-6"><Skeleton className="h-4 w-24" /><Skeleton className="h-8 w-3/4 mt-2" /></CardContent></Card>
+          ))}
+        </div>
+      </div>
+    )
   }
 
   return (
@@ -209,7 +255,7 @@ export default function InventoryPage() {
             <Download className="h-4 w-4 mr-2" />
             Exportar CSV
           </Button>
-          <Button>
+          <Button onClick={() => { setEditForm({}); setEditingId(null); }}>
             <Plus className="h-4 w-4 mr-2" />
             Nuevo Producto
           </Button>
@@ -262,7 +308,7 @@ export default function InventoryPage() {
           </TabsTrigger>
           <TabsTrigger value="lots">
             <PackagePlus className="h-4 w-4 mr-2" />
-            Lotes (0)
+            Lotes ({lots.length})
           </TabsTrigger>
         </TabsList>
 
@@ -349,6 +395,13 @@ export default function InventoryPage() {
                             <Badge variant="outline" className="mt-1 text-xs">
                               {getConditionLabel(product.condition)}
                             </Badge>
+                            {product.costKnown ? (
+                              <Badge variant="secondary" className="ml-1">Coste conocido</Badge>
+                            ) : product.costEstimated ? (
+                              <Badge variant="warning" className="ml-1">Coste estimado</Badge>
+                            ) : (
+                              <Badge variant="destructive" className="ml-1">Coste desconocido</Badge>
+                            )}
                           </div>
                         </TableCell>
                         <TableCell>
@@ -359,23 +412,23 @@ export default function InventoryPage() {
                           {product.salePrice ? formatCurrency(product.salePrice) : '-'}
                         </TableCell>
                         <TableCell className="text-right font-mono font-medium">
-                          {product.profit !== null
+                          {product.profit !== null && product.profit !== undefined
                             ? formatCurrency(product.profit)
-                            : product.salePrice
+                            : product.salePrice !== undefined && product.salePrice !== null
                             ? formatCurrency(product.salePrice - product.totalCost - (product.saleFees || 0))
                             : '-'}
-                          {product.profit !== null && product.profit < 0 && ' (Pérdida)'}
+                          {product.profit !== null && product.profit !== undefined && product.profit < 0 && ' (Pérdida)'}
                         </TableCell>
                         <TableCell className="text-right font-mono">
-                          {product.profit !== null && product.totalCost > 0
+                          {product.profit !== null && product.profit !== undefined && product.totalCost > 0
                             ? formatPercent((product.profit / product.totalCost) * 100)
-                            : product.salePrice && product.totalCost > 0
+                            : product.salePrice !== undefined && product.salePrice !== null && product.totalCost > 0
                             ? formatPercent(((product.salePrice - product.totalCost - (product.saleFees || 0)) / product.totalCost) * 100)
                             : '-'}
                         </TableCell>
                         <TableCell>{getStatusBadge(product.status)}</TableCell>
                         <TableCell className="text-sm text-muted-foreground">
-                          {product.daysToSell !== null ? `${product.daysToSell} días` : (product.status as string) === 'SOLD' ? 'N/A' : '-'}
+                          {product.daysToSell !== null ? `${product.daysToSell} días` : product.status === 'SOLD' ? 'N/A' : '-'}
                         </TableCell>
                         <TableCell className="text-sm text-muted-foreground">
                           {new Date(product.purchaseDate).toLocaleDateString('es-ES')}
@@ -400,23 +453,78 @@ export default function InventoryPage() {
         </TabsContent>
 
         <TabsContent value="lots" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Gestión de Lotes</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-center py-12 text-muted-foreground">
-                <PackagePlus className="h-12 w-12 mx-auto mb-4 opacity-50" />
-                <p>No hay lotes registrados</p>
-                <Button className="mt-4" variant="outline">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Crear primer lote
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
+          {lots.length === 0 ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Gestión de Lotes</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="text-center py-12 text-muted-foreground">
+                  <PackagePlus className="h-12 w-12 mx-auto mb-4 opacity-50" />
+                  <p>No hay lotes registrados</p>
+                  <Button className="mt-4" variant="outline">
+                    <Plus className="h-4 w-4 mr-2" />
+                    Crear primer lote
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="space-y-4">
+              {lots.map((lot) => (
+                <Card key={lot.id}>
+                  <CardHeader className="flex flex-row items-center justify-between">
+                    <div>
+                      <CardTitle>{lot.name}</CardTitle>
+                      <p className="text-sm text-muted-foreground">
+                        {lot.lotItems.length} items • {formatCurrency(lot.purchasePrice)} • {getPlatformLabel(lot.purchasePlatform)}
+                        {lot.totalCostAllocated && <Badge variant="success" className="ml-2">Costes repartidos</Badge>}
+                      </p>
+                    </div>
+                    <Button variant="outline" onClick={() => alert('Ver detalle del lote')}>
+                      Ver detalle
+                    </Button>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="overflow-x-auto">
+                      <Table>
+                        <TableHeader>
+                          <TableRow>
+                            <TableHead>Item</TableHead>
+                            <TableHead>Modelo</TableHead>
+                            <TableHead>Variante</TableHead>
+                            <TableHead>Estado</TableHead>
+                            <TableHead className="text-right">Cant.</TableHead>
+                            <TableHead className="text-right">Coste asignado</TableHead>
+                          </TableRow>
+                        </TableHeader>
+                        <TableBody>
+                          {lot.lotItems.map((item) => (
+                            <TableRow key={item.id}>
+                              <TableCell className="font-medium">{item.name}</TableCell>
+                              <TableCell>{item.model || '-'}</TableCell>
+                              <TableCell>{item.variant || '-'}</TableCell>
+                              <TableCell><Badge variant="outline">{item.condition ? getConditionLabel(item.condition) : '-'}</Badge></TableCell>
+                              <TableCell className="text-right">{item.quantity}</TableCell>
+                              <TableCell className="text-right font-mono">
+                                {item.allocatedCost ? formatCurrency(item.allocatedCost) : '-'}
+                              </TableCell>
+                            </TableRow>
+                          ))}
+                        </TableBody>
+                      </Table>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
         </TabsContent>
       </Tabs>
     </div>
   )
+}
+
+function Skeleton({ className }: { className?: string }) {
+  return <div className={cn("animate-pulse bg-muted rounded", className)} />
 }
